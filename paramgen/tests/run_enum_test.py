@@ -455,6 +455,11 @@ static int check(int ok, const char *what) {
     return ok ? 0 : 1;
 }
 
+/* a check of our own, for the constructor itself: only the odd numbers */
+static bool_t only_odd(const void *pValue) {
+    return ((*(const uint8_t *)pValue % 2U) == 1U) ? TRUE : FALSE;
+}
+
 int main(void) {
     int failed = 0;
     eFlightMode mode = 0U;
@@ -499,6 +504,21 @@ int main(void) {
         failed += check(fSmartData_U16_Write(&Cg_SmartData_Mission.Legs, &legs) == eSMART_DATA_OK,
                         "an ordinary field is not touched by any of it");
     }
+    {
+        /* the constructor takes the check, and holds the default to it too */
+        sSmartDataU8 odd;
+        uint8_t value = 4U;
+        failed += check(fSmartData_U8_Ctor(&odd, 0U, 9U, 2U, 1U, "", only_odd)
+                        == eSMART_DATA_ERROR_DEFAULT_VALUE_OUT_OF_RANGE,
+                        "a constructor refuses a default its check refuses");
+        failed += check(fSmartData_U8_Ctor(&odd, 0U, 9U, 3U, 1U, "", only_odd) == eSMART_DATA_OK,
+                        "and takes one it allows");
+        failed += check(fSmartData_U8_Write(&odd, &value) == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE,
+                        "its writes are checked");
+        failed += check(fSmartData_U8_Ctor(&odd, 0U, 9U, 2U, 1U, "", NULL) == eSMART_DATA_OK
+                        && fSmartData_U8_Write(&odd, &value) == eSMART_DATA_OK,
+                        "NULL is no check at all");
+    }
     return failed;
 }
 """
@@ -516,10 +536,11 @@ def test_the_generated_code_refuses_other_values(work):
     true("((eLight)(-1))" in header, "a negative value, in brackets")
     true("((value_) == FLIGHT_MODE_HOLD)" in header, "IS_VALID names every value")
     source = (generated / "cg_smart_data.c").read_text(encoding="utf-8")
-    true("fSmartData_SetIsValid(&Cg_SmartData_FlightMode, fIsValid_eFlightMode)" in source,
-         "the object is told which values it may hold")
-    true("fSmartData_SetIsValid(&Cg_SmartData_Mission.Legs" not in source,
-         "an ordinary field is not")
+    true("fSmartData_U8_Ctor(&Cg_SmartData_FlightMode, 0U, 6U, 5U, 1U, \"\", fIsValid_eFlightMode)"
+         in source, "the constructor is told which values the object may hold")
+    true("fSmartData_U16_Ctor(&Cg_SmartData_Mission.Legs, 0U, UINT16_MAX, 0U, 1U, \"\", NULL)"
+         in source, "an ordinary integer is given none")
+    true("SetIsValid" not in source, "no second call sets it")
 
     if not compile_test.have_compiler(compile_test.C_COMPILER):
         print(f"         {paint('gcc not found - compiled and run: skipped', YELLOW)}")

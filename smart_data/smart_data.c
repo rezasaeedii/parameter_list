@@ -44,6 +44,20 @@
     } while (0)
 
 /**
+ * @brief Checks that the default value is one the object may hold, when the
+ *        constructor is given a check (an enumeration).
+ *
+ * @param pVal_ Pointer to the default value.
+ * @param fpIsValueValid_ The check, or NULL for none.
+ */
+#define ASSERT_DEFAULT_IS_VALID_(pVal_, fpIsValueValid_)                                                \
+    do {                                                                                                \
+        if (((fpIsValueValid_) != NULL) && ((fpIsValueValid_)(pVal_) == FALSE)) {                       \
+            return eSMART_DATA_ERROR_DEFAULT_VALUE_OUT_OF_RANGE;                                        \
+        }                                                                                               \
+    } while (0)
+
+/**
  * @brief Checks whether a pointer is not NULL.
  *
  * @param ptr_ Pointer to be checked.
@@ -74,7 +88,7 @@
         if((*(pVal_) > (pSd_)->_max) || (*(pVal_) < (pSd_)->_min)) {                                    \
             return eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE;                                                \
         }                                                                                               \
-        if(((pSd_)->_core.pIsValid != NULL) && ((pSd_)->_core.pIsValid(pVal_) == FALSE)) {              \
+        if(((pSd_)->_core.fpIsValueValid != NULL) && ((pSd_)->_core.fpIsValueValid(pVal_) == FALSE)) {  \
             return eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE;                                                \
         }                                                                                               \
     } while(0)
@@ -503,7 +517,7 @@ eSmartDataStatus fSmartData_B8_Ctor(sSmartDataB8 * const me, bool_t defaultVal) 
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = NULL;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -799,12 +813,15 @@ eSmartDataStatus fSmartData_B8_GetValueSize(sSmartDataB8 * const me, size_t * pO
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uint8_t maxVal, uint8_t defaultVal, uint8_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uint8_t maxVal, uint8_t defaultVal, uint8_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_U8;
     me->_core.TypeInfo.ValueSize = sizeof(uint8_t);
@@ -812,7 +829,7 @@ eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uin
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -1217,12 +1234,15 @@ eSmartDataStatus fSmartData_U8_GetValueSize(sSmartDataU8 * const me, size_t * pO
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8_t maxVal, int8_t defaultVal, int8_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8_t maxVal, int8_t defaultVal, int8_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_I8;
     me->_core.TypeInfo.ValueSize = sizeof(int8_t);
@@ -1230,7 +1250,7 @@ eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -1634,12 +1654,15 @@ eSmartDataStatus fSmartData_I8_GetValueSize(sSmartDataI8 * const me, size_t * pO
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, uint16_t maxVal, uint16_t defaultVal, uint16_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, uint16_t maxVal, uint16_t defaultVal, uint16_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_U16;
     me->_core.TypeInfo.ValueSize = sizeof(uint16_t);
@@ -1647,7 +1670,7 @@ eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, 
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -2051,12 +2074,15 @@ eSmartDataStatus fSmartData_U16_GetValueSize(sSmartDataU16 * const me, size_t * 
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, int16_t maxVal, int16_t defaultVal, int16_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, int16_t maxVal, int16_t defaultVal, int16_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_I16;
     me->_core.TypeInfo.ValueSize = sizeof(int16_t);
@@ -2064,7 +2090,7 @@ eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, i
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -2468,12 +2494,15 @@ eSmartDataStatus fSmartData_I16_GetValueSize(sSmartDataI16 * const me, size_t * 
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, uint32_t maxVal, uint32_t defaultVal, uint32_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, uint32_t maxVal, uint32_t defaultVal, uint32_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_U32;
     me->_core.TypeInfo.ValueSize = sizeof(uint32_t);
@@ -2481,7 +2510,7 @@ eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, 
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -2885,12 +2914,15 @@ eSmartDataStatus fSmartData_U32_GetValueSize(sSmartDataU32 * const me, size_t * 
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, int32_t maxVal, int32_t defaultVal, int32_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, int32_t maxVal, int32_t defaultVal, int32_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_I32;
     me->_core.TypeInfo.ValueSize = sizeof(int32_t);
@@ -2898,7 +2930,7 @@ eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, i
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -3302,12 +3334,15 @@ eSmartDataStatus fSmartData_I32_GetValueSize(sSmartDataI32 * const me, size_t * 
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, uint64_t maxVal, uint64_t defaultVal, uint64_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, uint64_t maxVal, uint64_t defaultVal, uint64_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_U64;
     me->_core.TypeInfo.ValueSize = sizeof(uint64_t);
@@ -3315,7 +3350,7 @@ eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, 
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -3719,12 +3754,15 @@ eSmartDataStatus fSmartData_U64_GetValueSize(sSmartDataU64 * const me, size_t * 
  * @param defaultVal Initial and default value of the smart data.
  * @param resolution Resolution of the smart data.
  * @param pUnit Pointer to the unit string of the smart data.
+ * @param fpIsValueValid NULL, or the values the object may hold (an
+ *        enumeration): every write, and the default value, must pass it.
  * @return eSmartDataStatus Status of the initialization.
  */
-eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64* const me, int64_t minVal, int64_t maxVal, int64_t defaultVal, int64_t resolution, const char *pUnit) {
+eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64* const me, int64_t minVal, int64_t maxVal, int64_t defaultVal, int64_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid) {
 
     ASSERT_NOT_NULL_(me);
     ASSERT_DEFAULT_VALUE_(defaultVal, minVal, maxVal);
+    ASSERT_DEFAULT_IS_VALID_(&defaultVal, fpIsValueValid);
 
     me->_core.TypeInfo.Type = eSMART_DATA_TYPE_I64;
     me->_core.TypeInfo.ValueSize = sizeof(int64_t);
@@ -3732,7 +3770,7 @@ eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64* const me, int64_t minVal, in
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = fpIsValueValid;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -4150,7 +4188,7 @@ eSmartDataStatus fSmartData_F32_Ctor(sSmartDataF32* const me, float32_t minVal, 
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = NULL;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -4567,7 +4605,7 @@ eSmartDataStatus fSmartData_F64_Ctor(sSmartDataF64 * const me, float64_t minVal,
 
     me->_core.TimestampUs = 0x0ULL;
     me->_core.LastReadTimestampUs = 0x0ULL;
-    me->_core.pIsValid = NULL;
+    me->_core.fpIsValueValid = NULL;
 
     me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
     me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
@@ -4966,30 +5004,3 @@ eSmartDataStatus fSmartData_F64_GetValueSize(sSmartDataF64 * const me, size_t * 
 
 /* === Copyright (c) 2026 FAS === EOF === */
 
-/*
- * ┌──────────────────────────────────────────────────────────────────────────┐
- * │                              ENUMERATIONS                                │
- * └──────────────────────────────────────────────────────────────────────────┘
- */
-
-/**
- * @brief Makes a smart data object hold only the values *pIsValid* allows.
- *
- * For the object of an enumeration: its range is the smallest to the largest
- * of its values, and this refuses the numbers in between that are none of
- * them.  Every write - Write, WriteWithTimestampUs, SetDefaultValue, and
- * whatever writes through them - asks it after the range.  Call it after
- * the constructor, which sets it back to NULL.
- *
- * @param me Pointer to the smart data object, of any type.
- * @param pIsValid The check, or NULL for none.
- * @return eSmartDataStatus eSMART_DATA_OK, or eSMART_DATA_ERROR_NULL_POINTER.
- */
-eSmartDataStatus fSmartData_SetIsValid(void * const me, fSmartDataIsValid pIsValid) {
-
-    ASSERT_NOT_NULL_(me);
-
-    ((sSmartDataCore *)me)->pIsValid = pIsValid;
-
-    return eSMART_DATA_OK;
-}

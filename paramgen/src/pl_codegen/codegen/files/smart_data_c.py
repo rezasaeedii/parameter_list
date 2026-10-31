@@ -114,6 +114,7 @@ class SmartDataSource(FileBuilder):
             symbol = self.smart_data_of(parameter)
             arguments = constructor_arguments(
                 parameter, value_type, self.config.codegen.emit_unit)
+            arguments += self._check_argument(parameter, value_type)
 
             if count > 1 and parameter.element_index == 0:
                 base = _without_element(symbol)
@@ -126,7 +127,6 @@ class SmartDataSource(FileBuilder):
                 body += f"{tab}if ({STATUS} != eSMART_DATA_OK) {{\n"
                 body += f"{tab}{tab}return ({INIT_RETURN}){STATUS};\n"
                 body += f"{tab}}}\n"
-                body += self._set_check(parameter, element, tab)
                 body += "}\n"
                 index += count
             else:
@@ -134,7 +134,6 @@ class SmartDataSource(FileBuilder):
                 body += f"if ({STATUS} != eSMART_DATA_OK) {{\n"
                 body += f"{tab}return ({INIT_RETURN}){STATUS};\n"
                 body += "}\n"
-                body += self._set_check(parameter, symbol, "")
                 index += 1
             body += "\n"
 
@@ -156,8 +155,8 @@ class SmartDataSource(FileBuilder):
     def _generate_checks(self) -> str:
         """One ``static`` check per enumeration in use.  (Asked for.)
 
-        A function, because the smart data object keeps a pointer to it; it
-        only asks ``IS_VALID_<name>()``.  Only for the enumerations some value
+        A function, because the smart data object keeps a pointer to it - its
+        constructor is given it; it only asks ``IS_VALID_<name>()``.  Only for the enumerations some value
         is of: an unused static function is a warning, and -Werror an error.
         """
         text = ""
@@ -174,15 +173,15 @@ class SmartDataSource(FileBuilder):
             text += "}\n\n"
         return text
 
-    def _set_check(self, parameter, target: str, indent: str) -> str:
-        """``fSmartData_SetIsValid(&obj, fIsValid_eX);`` for a value of an enumeration."""
+    def _check_argument(self, parameter, value_type) -> str:
+        """The constructor's last argument, ``fpIsValueValid``: ``fIsValid_eX`` for
+        a value of an enumeration, ``NULL`` for any other integer.  ``bool_t`` and
+        the floats take no such argument - an enumeration is an integer.  (Asked
+        for: the check used to be given by a second call, fSmartData_SetIsValid.)
+        """
+        if value_type.is_bool or value_type.is_float:
+            return ""
         enum_type = self.model.struct_types.get_enum(parameter.enum_type_name)
         if enum_type is None:
-            return ""
-        tab = self.tab
-        check = IS_VALID_FUNCTION.format(name=enum_type.name)
-        text = f"{indent}{STATUS} = fSmartData_SetIsValid(&{target}, {check});\n"
-        text += f"{indent}if ({STATUS} != eSMART_DATA_OK) {{\n"
-        text += f"{indent}{tab}return ({INIT_RETURN}){STATUS};\n"
-        text += f"{indent}}}\n"
-        return text
+            return ", NULL"
+        return ", " + IS_VALID_FUNCTION.format(name=enum_type.name)

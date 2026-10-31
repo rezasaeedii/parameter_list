@@ -4,8 +4,8 @@
   * @brief   Definition and construction of the generated smart-data objects.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.02
-  * Generated at   : 2026-10-31 22:11:17 +0330
+  * Generator      : parameter_list_code_generator v01.04.03
+  * Generated at   : 2026-10-31 22:42:52 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -77,34 +77,34 @@ uint8_t fCgSmartData_Init(void) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_U8_Ctor(&Cg_SmartData_FlightMode, 0U, 5U, 0U, 1U, "");
+    status = fSmartData_U8_Ctor(&Cg_SmartData_FlightMode, 0U, 5U, 0U, 1U, "", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_I8_Ctor(&Cg_SmartData_ElevatorTrim, (-20), 20, 0, 1, "deg");
+    status = fSmartData_I8_Ctor(&Cg_SmartData_ElevatorTrim, (-20), 20, 0, 1, "deg", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_U16_Ctor(&Cg_SmartData_MotorRpm, 0U, 12000U, 0U, 1U, "rpm");
+    status = fSmartData_U16_Ctor(&Cg_SmartData_MotorRpm, 0U, 12000U, 0U, 1U, "rpm", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
     for (index = 0U; index < CELL_TEMPERATURE_ARRAY_SIZE; index++) {
-        status = fSmartData_I16_Ctor(&Cg_SmartData_CellTemperature[index], (-40), 125, 25, 1, "degC");
+        status = fSmartData_I16_Ctor(&Cg_SmartData_CellTemperature[index], (-40), 125, 25, 1, "degC", NULL);
         if (status != eSMART_DATA_OK) {
             return (uint8_t)status;
         }
     }
 
-    status = fSmartData_U32_Ctor(&Cg_SmartData_FlightTime, 0UL, 4000000000UL, 0UL, 1UL, "s");
+    status = fSmartData_U32_Ctor(&Cg_SmartData_FlightTime, 0UL, 4000000000UL, 0UL, 1UL, "s", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_I32_Ctor(&Cg_SmartData_AltitudeCm, (-50000L), 1000000L, 0L, 1L, "cm");
+    status = fSmartData_I32_Ctor(&Cg_SmartData_AltitudeCm, (-50000L), 1000000L, 0L, 1L, "cm", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
@@ -119,17 +119,17 @@ uint8_t fCgSmartData_Init(void) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_U16_Ctor(&Cg_SmartData_RezaSaeedi.BirthYear, 1900U, 2100U, 2000U, 1U, "");
+    status = fSmartData_U16_Ctor(&Cg_SmartData_RezaSaeedi.BirthYear, 1900U, 2100U, 2000U, 1U, "", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_U8_Ctor(&Cg_SmartData_RezaSaeedi.CoffeeCupsPerDay, 0U, 20U, 3U, 1U, "cup");
+    status = fSmartData_U8_Ctor(&Cg_SmartData_RezaSaeedi.CoffeeCupsPerDay, 0U, 20U, 3U, 1U, "cup", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
 
-    status = fSmartData_U32_Ctor(&Cg_SmartData_RezaSaeedi.BugsFixedToday, 0UL, 4294967295UL, 0UL, 1UL, "");
+    status = fSmartData_U32_Ctor(&Cg_SmartData_RezaSaeedi.BugsFixedToday, 0UL, 4294967295UL, 0UL, 1UL, "", NULL);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
@@ -140,21 +140,13 @@ uint8_t fCgSmartData_Init(void) {
     }
 
     for (index = 0U; index < WORK_DAYS_ARRAY_SIZE; index++) {
-        status = fSmartData_U8_Ctor(&Cg_SmartData_WorkDays[index], 1U, 7U, 1U, 1U, "");
-        if (status != eSMART_DATA_OK) {
-            return (uint8_t)status;
-        }
-        status = fSmartData_SetIsValid(&Cg_SmartData_WorkDays[index], fIsValid_eWeek);
+        status = fSmartData_U8_Ctor(&Cg_SmartData_WorkDays[index], 1U, 7U, 1U, 1U, "", fIsValid_eWeek);
         if (status != eSMART_DATA_OK) {
             return (uint8_t)status;
         }
     }
 
-    status = fSmartData_U8_Ctor(&Cg_SmartData_DayOff, 1U, 7U, 7U, 1U, "");
-    if (status != eSMART_DATA_OK) {
-        return (uint8_t)status;
-    }
-    status = fSmartData_SetIsValid(&Cg_SmartData_DayOff, fIsValid_eWeek);
+    status = fSmartData_U8_Ctor(&Cg_SmartData_DayOff, 1U, 7U, 7U, 1U, "", fIsValid_eWeek);
     if (status != eSMART_DATA_OK) {
         return (uint8_t)status;
     }
