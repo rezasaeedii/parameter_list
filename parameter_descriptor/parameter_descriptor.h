@@ -141,6 +141,32 @@ eParameterDescriptorStatus fParameterDescriptor_WriteF64(const sParameterDescrip
 
 void fParameterDescriptor_ParameterWriteCompletedCallback(const sParameterDescriptor *sender, void *pEv);
 
+/* Read and write the parameter at an index of the parameter list - the
+   index macros of the generated ..._defines.h - with the checks of the
+   smart data object's own Read and Write. */
+eSmartDataStatus fParameterList_B8_ReadByIndex(uint16_t index, bool_t * pOutValue);
+eSmartDataStatus fParameterList_B8_WriteByIndex(uint16_t index, bool_t *pValue);
+eSmartDataStatus fParameterList_U8_ReadByIndex(uint16_t index, uint8_t * pOutValue);
+eSmartDataStatus fParameterList_U8_WriteByIndex(uint16_t index, uint8_t *pValue);
+eSmartDataStatus fParameterList_I8_ReadByIndex(uint16_t index, int8_t * pOutValue);
+eSmartDataStatus fParameterList_I8_WriteByIndex(uint16_t index, int8_t *pValue);
+eSmartDataStatus fParameterList_U16_ReadByIndex(uint16_t index, uint16_t * pOutValue);
+eSmartDataStatus fParameterList_U16_WriteByIndex(uint16_t index, uint16_t *pValue);
+eSmartDataStatus fParameterList_I16_ReadByIndex(uint16_t index, int16_t * pOutValue);
+eSmartDataStatus fParameterList_I16_WriteByIndex(uint16_t index, int16_t *pValue);
+eSmartDataStatus fParameterList_U32_ReadByIndex(uint16_t index, uint32_t * pOutValue);
+eSmartDataStatus fParameterList_U32_WriteByIndex(uint16_t index, uint32_t *pValue);
+eSmartDataStatus fParameterList_I32_ReadByIndex(uint16_t index, int32_t * pOutValue);
+eSmartDataStatus fParameterList_I32_WriteByIndex(uint16_t index, int32_t *pValue);
+eSmartDataStatus fParameterList_U64_ReadByIndex(uint16_t index, uint64_t * pOutValue);
+eSmartDataStatus fParameterList_U64_WriteByIndex(uint16_t index, uint64_t *pValue);
+eSmartDataStatus fParameterList_I64_ReadByIndex(uint16_t index, int64_t * pOutValue);
+eSmartDataStatus fParameterList_I64_WriteByIndex(uint16_t index, int64_t *pValue);
+eSmartDataStatus fParameterList_F32_ReadByIndex(uint16_t index, float32_t * pOutValue);
+eSmartDataStatus fParameterList_F32_WriteByIndex(uint16_t index, float32_t *pValue);
+eSmartDataStatus fParameterList_F64_ReadByIndex(uint16_t index, float64_t * pOutValue);
+eSmartDataStatus fParameterList_F64_WriteByIndex(uint16_t index, float64_t *pValue);
+
 /* Exported variables ------------------------------------------------------- */
 
 #ifdef __cplusplus

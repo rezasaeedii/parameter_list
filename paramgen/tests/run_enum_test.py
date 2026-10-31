@@ -471,7 +471,7 @@ int main(void) {
     mode = 3U;                                  /* between STABILIZE (1) and HOLD (5) */
     failed += check(fSmartData_U8_Write(&Cg_SmartData_FlightMode, &mode)
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3, in the range but no value");
-    failed += check(fSmartData_U8_WriteByIndex(FLIGHT_MODE, &mode)
+    failed += check(fParameterList_U8_WriteByIndex(FLIGHT_MODE, &mode)
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3 by index");
     failed += check(fSmartData_U8_SetDefaultValue(&Cg_SmartData_FlightMode, &mode)
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3 as a default");

@@ -4,8 +4,8 @@
   * @brief   Parameter tables of every sub-system, as ADD_PARAM() lines.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.01
-  * Generated at   : 2026-10-30 18:37:47 +0330
+  * Generator      : parameter_list_code_generator v01.04.02
+  * Generated at   : 2026-10-31 22:11:18 +0330
   * Input file(s)  : parameter_lists/sys_nav_paramTable.xml
   *                   parameter_lists/sys_ac_power_paramTable.xml
   * Parameters     : 10 value(s)

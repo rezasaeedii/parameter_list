@@ -952,6 +952,27 @@ def compile_c(work_dir: Path, includes: List[str], with_example: bool = True) ->
     return True
 
 
+def compile_smart_data_alone(work_dir: Path, stub_dir: Path) -> bool:
+    """smart_data needs nothing but itself (and the firmware's chrono.h).
+
+    parameter_descriptor.h includes smart_data.h, so smart_data.c including
+    parameter_descriptor.h is a loop - which is what the ...ByIndex functions
+    made when they lived in smart_data.  They are fParameterList_..._ByIndex
+    in parameter_descriptor now; compiled with only its own folder on the
+    include path, smart_data.c fails the moment it reaches for anything else.
+    (Asked for.)
+    """
+    command = [C_COMPILER, "-std=c99", "-Wall", "-Wextra", "-Wpedantic", "-c",
+               f"-I{SMART_DATA_DIR}", f"-I{stub_dir}",
+               str(SMART_DATA_DIR / "smart_data.c"), "-o", str(work_dir / "smart_data_alone.o")]
+    result = _run(command)
+    if result.returncode != 0:
+        print(paint("smart_data.c does not compile on its own - it depends on another "
+                    "library again:", BOLD + BRIGHT_RED) + "\n" + result.stderr)
+        return False
+    return True
+
+
 def compile_cxx(work_dir: Path, includes: List[str]) -> bool:
     """The generated headers must be usable from C++ as well."""
     source = work_dir / "cxx_include_test.cpp"
@@ -1187,79 +1208,79 @@ _EXAMPLE_FIXTURE_CHECKS = """
         uint64_t u64 = 0U;
         int64_t i64 = 0;
 
-        if (fSmartData_U8_ReadByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &cups) != eSMART_DATA_OK
+        if (fParameterList_U8_ReadByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &cups) != eSMART_DATA_OK
             || cups != 3U) {
-            printf("fSmartData_U8_ReadByIndex read %u cups, not the default 3\\n",
+            printf("fParameterList_U8_ReadByIndex read %u cups, not the default 3\\n",
                    (unsigned)cups);
             return 1;
         }
-        if (fSmartData_U8_WriteByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &seven) != eSMART_DATA_OK
+        if (fParameterList_U8_WriteByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &seven) != eSMART_DATA_OK
             || fSmartData_U8_Read(&Cg_SmartData_RezaSaeedi.CoffeeCupsPerDay, &cups) != eSMART_DATA_OK
             || cups != 7U) {
-            printf("fSmartData_U8_WriteByIndex did not write the object the name reaches\\n");
+            printf("fParameterList_U8_WriteByIndex did not write the object the name reaches\\n");
             return 1;
         }
-        if (fSmartData_U8_WriteByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &thirty)
+        if (fParameterList_U8_WriteByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &thirty)
                 != eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE
-            || fSmartData_U8_ReadByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &cups) != eSMART_DATA_OK
+            || fParameterList_U8_ReadByIndex(REZA_SAEEDI_COFFEE_CUPS_PER_DAY, &cups) != eSMART_DATA_OK
             || cups != 7U) {
-            printf("fSmartData_U8_WriteByIndex took 30 cups (maximum 20)\\n");
+            printf("fParameterList_U8_WriteByIndex took 30 cups (maximum 20)\\n");
             return 1;
         }
-        if (fSmartData_U16_ReadByIndex(REZA_SAEEDI_BIRTH_YEAR, &year) != eSMART_DATA_OK
+        if (fParameterList_U16_ReadByIndex(REZA_SAEEDI_BIRTH_YEAR, &year) != eSMART_DATA_OK
             || year != 2000U) {
-            printf("fSmartData_U16_ReadByIndex read %u, not the default 2000\\n",
+            printf("fParameterList_U16_ReadByIndex read %u, not the default 2000\\n",
                    (unsigned)year);
             return 1;
         }
-        if (fSmartData_U32_WriteByIndex(REZA_SAEEDI_BUGS_FIXED_TODAY, &bugs) != eSMART_DATA_OK) {
-            printf("fSmartData_U32_WriteByIndex refused a value in range\\n");
+        if (fParameterList_U32_WriteByIndex(REZA_SAEEDI_BUGS_FIXED_TODAY, &bugs) != eSMART_DATA_OK) {
+            printf("fParameterList_U32_WriteByIndex refused a value in range\\n");
             return 1;
         }
         bugs = 0U;
-        if (fSmartData_U32_ReadByIndex(REZA_SAEEDI_BUGS_FIXED_TODAY, &bugs) != eSMART_DATA_OK
+        if (fParameterList_U32_ReadByIndex(REZA_SAEEDI_BUGS_FIXED_TODAY, &bugs) != eSMART_DATA_OK
             || bugs != 4000000000U) {
-            printf("fSmartData_U32_ReadByIndex did not read back what was written\\n");
+            printf("fParameterList_U32_ReadByIndex did not read back what was written\\n");
             return 1;
         }
-        if (fSmartData_F64_WriteByIndex(POSITION_HOME_LAT, &lat) != eSMART_DATA_OK
-            || fSmartData_F64_WriteByIndex(POSITION_HOME_LAT, &tooFar)
+        if (fParameterList_F64_WriteByIndex(POSITION_HOME_LAT, &lat) != eSMART_DATA_OK
+            || fParameterList_F64_WriteByIndex(POSITION_HOME_LAT, &tooFar)
                 != eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE
             || fSmartData_F64_Read(&Cg_SmartData_Position.Home.Lat, &f64) != eSMART_DATA_OK
             || f64 != 35.7) {
-            printf("fSmartData_F64_WriteByIndex wrote the wrong value or object\\n");
+            printf("fParameterList_F64_WriteByIndex wrote the wrong value or object\\n");
             return 1;
         }
-        if (fSmartData_I16_WriteByIndex(POSITION_SAMPLES_2, &sample) != eSMART_DATA_OK
+        if (fParameterList_I16_WriteByIndex(POSITION_SAMPLES_2, &sample) != eSMART_DATA_OK
             || fSmartData_I16_Read(&Cg_SmartData_Position.Samples[2], &i16) != eSMART_DATA_OK
             || i16 != -5
             || fSmartData_I16_Read(&Cg_SmartData_Position.Samples[1], &i16) != eSMART_DATA_OK
             || i16 != 0) {
-            printf("fSmartData_I16_WriteByIndex wrote the wrong element of the array\\n");
+            printf("fParameterList_I16_WriteByIndex wrote the wrong element of the array\\n");
             return 1;
         }
         /* Airspeed is a float32_t: every other type is refused, and leaves it alone */
-        if (fSmartData_B8_ReadByIndex(AIRSPEED, &flag) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_B8_WriteByIndex(AIRSPEED, &flag) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_U8_WriteByIndex(AIRSPEED, &seven) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_I8_ReadByIndex(AIRSPEED, &i8) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_U16_WriteByIndex(AIRSPEED, &year) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_I16_ReadByIndex(AIRSPEED, &i16) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_U32_WriteByIndex(AIRSPEED, &bugs) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_I32_WriteByIndex(AIRSPEED, &i32) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_U64_ReadByIndex(AIRSPEED, &u64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_I64_WriteByIndex(AIRSPEED, &i64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_F64_WriteByIndex(AIRSPEED, &f64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
-            || fSmartData_F32_ReadByIndex(AIRSPEED, &airspeed) != eSMART_DATA_OK
+        if (fParameterList_B8_ReadByIndex(AIRSPEED, &flag) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_B8_WriteByIndex(AIRSPEED, &flag) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_U8_WriteByIndex(AIRSPEED, &seven) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_I8_ReadByIndex(AIRSPEED, &i8) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_U16_WriteByIndex(AIRSPEED, &year) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_I16_ReadByIndex(AIRSPEED, &i16) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_U32_WriteByIndex(AIRSPEED, &bugs) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_I32_WriteByIndex(AIRSPEED, &i32) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_U64_ReadByIndex(AIRSPEED, &u64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_I64_WriteByIndex(AIRSPEED, &i64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_F64_WriteByIndex(AIRSPEED, &f64) != eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED
+            || fParameterList_F32_ReadByIndex(AIRSPEED, &airspeed) != eSMART_DATA_OK
             || airspeed != 60.0f) {
             printf("a by-index function of the wrong type was not refused\\n");
             return 1;
         }
-        if (fSmartData_F32_ReadByIndex((uint16_t)PARAMETER_LIST_QTY, &airspeed)
+        if (fParameterList_F32_ReadByIndex((uint16_t)PARAMETER_LIST_QTY, &airspeed)
                 != eSMART_DATA_ERROR_NULL_POINTER
-            || fSmartData_F32_WriteByIndex((uint16_t)PARAMETER_LIST_QTY, &airspeed)
+            || fParameterList_F32_WriteByIndex((uint16_t)PARAMETER_LIST_QTY, &airspeed)
                 != eSMART_DATA_ERROR_NULL_POINTER
-            || fSmartData_F32_ReadByIndex(AIRSPEED, NULL) != eSMART_DATA_ERROR_NULL_POINTER) {
+            || fParameterList_F32_ReadByIndex(AIRSPEED, NULL) != eSMART_DATA_ERROR_NULL_POINTER) {
             printf("an index past the end or a NULL pointer was not refused\\n");
             return 1;
         }
@@ -1400,6 +1421,8 @@ def check_one(variant: dict, with_example: bool) -> bool:
 
         print("  2/5 compiling as C99 ...")
         if not compile_c(work_dir, includes, with_example):
+            return False
+        if not compile_smart_data_alone(work_dir, stub_dir):
             return False
 
         print("  3/5 compiling the headers as C++ ...")
