@@ -11,7 +11,9 @@ It serves the files in ``web/`` and answers the JSON calls of
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -26,7 +28,7 @@ from pathlib import Path
 from typing import Callable, List, Optional, Set
 
 from pl_codegen import __tool_name__, __version__
-from pl_codegen.app_home import VAR_DIR
+from pl_codegen.app_home import APP_DIR, VAR_DIR
 from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.logging_utils import get_logger
 
@@ -283,6 +285,7 @@ class GuiServer:
         """The server's own actions (see :data:`HELLO`), or ``None`` for an Api one."""
         if action == HELLO:
             return {"ok": True, "tool": __tool_name__, "version": __version__,
+                    "app": _app_key(getattr(self, "app_dir", APP_DIR)),
                     "closesWithWindow": self.lifetime is not None}
         if action == SHOW:
             threading.Thread(target=self.show, daemon=True).start()
@@ -414,7 +417,18 @@ def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
 
 
 #: The name of the lock that makes one editor per Windows session.
-EDITOR_LOCK_NAME = "Local\\ParamGen-editor"
+def _app_key(folder: Path) -> str:
+    """One copy of the app, as a name: its folder, spelled one way."""
+    return os.path.normcase(os.path.abspath(str(folder)))
+
+
+#: The lock is per COPY of the app.  The installed ParamGen and a checkout of
+#: the repository (run.bat, a developer trying a change) are two programs: one
+#: of each may run at once, each on its own port.  With one lock for all, a
+#: run.bat started while the installed ParamGen was open showed the INSTALLED
+#: one - and somebody testing a change looked at the old code.
+EDITOR_LOCK_NAME = "Local\\ParamGen-editor-" + hashlib.sha1(
+    _app_key(APP_DIR).encode("utf-8")).hexdigest()[:16]
 
 
 def claim_the_editor() -> Optional[object]:
@@ -458,7 +472,7 @@ def find_running_editor(start: int = DEFAULT_PORT, host: str = "127.0.0.1") -> O
 
 
 def probe(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> str:
-    """Is *port* free, this editor (any version that answers ``_hello``), or other?"""
+    """Is *port* free, THIS copy's editor (any version that answers ``_hello``), or other?"""
     if port_is_free(port, host):
         return FREE
     try:
@@ -467,7 +481,10 @@ def probe(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> str:
         return FREE
     except (OSError, ValueError):
         return OTHER
-    return EDITOR if answer.get("tool") == __tool_name__ else OTHER
+    # THIS copy's editor only: another copy's - the installed one, a checkout -
+    # is another program, and its port is passed over like any other.
+    return (EDITOR if answer.get("tool") == __tool_name__
+            and answer.get("app") == _app_key(APP_DIR) else OTHER)
 
 
 def ask_to_show(port: int, host: str = "127.0.0.1", timeout: float = 5.0) -> bool:

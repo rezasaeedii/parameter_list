@@ -295,6 +295,26 @@ def test_every_window_uses_one_kept_profile(folder):
     return ok, f"profile {first}; new temp profiles {sorted(new)}"
 
 
+def test_another_copy_is_another_program(folder):
+    """The installed ParamGen and a checkout's run.bat each have their own editor.
+
+    A run.bat started while the installed one was open used to show the
+    installed one - somebody trying a change looked at the old code.
+    """
+    with running_editor(close_with_window=True) as (server, thread):
+        server.app_dir = folder / "another copy of ParamGen"
+        other = server_module.probe(server.port)
+        found = server_module.find_running_editor(server.port)
+        server.app_dir = server_module.APP_DIR
+        mine = server_module.probe(server.port)
+    lock = server_module.EDITOR_LOCK_NAME
+    ok = (other == server_module.OTHER and found is None and mine == server_module.EDITOR
+          and lock.startswith("Local\\ParamGen-editor-")
+          and lock != "Local\\ParamGen-editor-" + server_module.hashlib.sha1(
+              server_module._app_key(folder).encode("utf-8")).hexdigest()[:16])
+    return ok, f"another copy's editor: {other}, passed over: {found is None}; this copy's: {mine}"
+
+
 def test_a_free_port_is_free(folder):
     port = free_port()
     return (server_module.port_is_free(port) and server_module.probe(port) == server_module.FREE
@@ -483,6 +503,7 @@ CASES = [
     ("a browser that stays is watched", test_a_browser_that_stays_is_watched),
     ("one start at a time claims the editor", test_one_start_at_a_time_claims_the_editor),
     ("every window uses one kept profile", test_every_window_uses_one_kept_profile),
+    ("another copy is another program", test_another_copy_is_another_program),
     ("a free port is free", test_a_free_port_is_free),
     ("the launcher builds", test_the_launcher_builds),
     ("the launcher reports a broken package", test_the_launcher_reports_a_broken_package),
