@@ -46,7 +46,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 PACKAGING = Path(__file__).resolve().parent
 APP = PACKAGING.parent                  # paramgen/
@@ -123,7 +123,7 @@ def main() -> int:
     # compressing are long and silent, and a window that says nothing for a
     # minute looks stuck - closing it left a half-made folder and no setup.
     steps = [
-        ("clearing the last build", lambda: _clear(stage, setup)),
+        ("clearing the last build", lambda: _clear(stage, setup, log.say)),
         ("copying Python", lambda: copy_python(python, stage / "python")),
         ("copying ParamGen", lambda: copy_app(stage)),
         ("making ParamGen.exe", lambda: build_launchers(stage)),
@@ -132,7 +132,9 @@ def main() -> int:
         ("checking that the copy runs on its own", lambda: smoke_test(stage, log.say)),
         ("compiling ParamGen's code", lambda: precompile(stage)),
         ("adding the company's drop-down lists", lambda: write_the_lists(stage)),
-        ("making the setup (the longest step)", lambda: make_setup(iscc, stage, out)),
+        ("checking it gives exactly what this checkout gives",
+         lambda: check_same_as_this_checkout(stage, log.say)),
+        ("making the setup (the longest step)", lambda: make_setup(iscc, stage, out, log.say)),
     ]
     if arguments.zip:
         steps.append(("making the zip", lambda: make_zip(stage, out / f"{name}.zip")))
@@ -189,17 +191,48 @@ class _Log:
             pass
 
 
-def _clear(stage: Path, setup: Path) -> None:
-    """Remove what the last build of this version left - or say what holds it."""
-    try:
+#: How long a step waits for a file another program holds, before it gives up.
+PATIENCE_SECONDS = 90
+
+
+def patiently(action: Callable[[], None], what: str, say=print) -> None:
+    """Do *action*; while another program holds the file, wait and try again.
+
+    A brand-new .exe is held for a while after it is written - the antivirus
+    scans it, Explorer reads its icon - and deleting or replacing it then
+    fails ("being used by another process").  A build started right after
+    the last one failed on exactly that.  Waiting a few seconds is all it
+    takes; only when the file stays held for PATIENCE_SECONDS is it an error.
+    """
+    deadline = time.monotonic() + PATIENCE_SECONDS
+    told = False
+    while True:
+        try:
+            action()
+            return
+        except PermissionError as error:
+            if time.monotonic() > deadline:
+                raise RuntimeError(
+                    f"{what}: {error}. Another program keeps it open - a ParamGen started "
+                    f"from the dist folder, or the setup file open somewhere? Close it and "
+                    f"build again.") from error
+            if not told:
+                say(f"        {what}: held by another program (the antivirus, most likely) "
+                    f"- waiting ...")
+                told = True
+            time.sleep(3)
+
+
+def _clear(stage: Path, setup: Path, say=print) -> None:
+    """Remove the folder the last build of this version left.
+
+    The setup it made stays until the new one is ready (see make_setup): a
+    failed build leaves the last good setup where it was.
+    """
+    def remove() -> None:
         if stage.exists():
             shutil.rmtree(stage)
-        if setup.exists():
-            setup.unlink()
-    except OSError as error:
-        raise RuntimeError(f"{error}. Is a ParamGen started from the dist folder still "
-                           f"open, or is the setup file open somewhere? Close it and try "
-                           f"again.") from error
+    patiently(remove, f"removing {stage.name}", say)
     stage.mkdir(parents=True)
 
 
@@ -344,14 +377,58 @@ def find_inno_setup() -> Optional[Path]:
     return None
 
 
-def make_setup(iscc: Path, stage: Path, out: Path) -> Path:
-    """dist/ParamGen-Setup-<version>.exe, from paramgen.iss and the folder *stage*."""
-    subprocess.run([str(iscc), "/Q", f"/DAppVersion={__version__}",
-                    f"/DVersionNumbers={'.'.join(version_numbers())}",
-                    f"/DSourceDir={stage}", f"/DOutputDir={out}",
-                    str(PACKAGING / "paramgen.iss")],
-                   check=True, cwd=PACKAGING, capture_output=True, text=True)
-    return out / f"ParamGen-Setup-{__version__}.exe"
+#: How many times Inno Setup is run when the setup it has just written is held
+#: by another program for a moment (see make_setup).
+SETUP_TRIES = 5
+
+#: What Inno Setup says when that happens - nothing else is tried again: a
+#: mistake in paramgen.iss fails the same way every time.
+HELD_FILE_SIGNS = ("EndUpdateResource", "Resource update error",
+                   "being used by another process", "Access is denied")
+
+
+def make_setup(iscc: Path, stage: Path, out: Path, say=print) -> Path:
+    """dist/ParamGen-Setup-<version>.exe, from paramgen.iss and the folder *stage*.
+
+    The last thing Inno Setup does is write the icon and the version into the
+    setup it has made - and an antivirus that is busy scanning the brand-new
+    .exe holds it just then: "Resource update error: EndUpdateResource
+    failed".  It comes and goes; a second try a few seconds later finds the
+    file free.  So that failure is tried again, with a longer wait each time -
+    each try in a folder of its own, so a file still held from the last one is
+    not in the way.  The finished setup replaces the one in *out* only at the
+    end: until then the last good setup stays where it was.
+    """
+    name = f"ParamGen-Setup-{__version__}.exe"
+    final = out / name
+    work = out / f".making-{__version__}"
+    shutil.rmtree(work, ignore_errors=True)            # left by a build that stopped
+    for attempt in range(1, SETUP_TRIES + 1):
+        folder = work / f"try-{attempt}"
+        folder.mkdir(parents=True, exist_ok=True)
+        command = [str(iscc), "/Q", f"/DAppVersion={__version__}",
+                   f"/DVersionNumbers={'.'.join(version_numbers())}",
+                   f"/DSourceDir={stage}", f"/DOutputDir={folder}",
+                   str(PACKAGING / "paramgen.iss")]
+        answer = subprocess.run(command, cwd=PACKAGING, capture_output=True, text=True)
+        if answer.returncode == 0:
+            patiently(lambda: os.replace(folder / name, final), f"putting {name} in place", say)
+            for _ in range(10):                           # its leftovers, when let go
+                shutil.rmtree(work, ignore_errors=True)
+                if not work.exists():
+                    break
+                time.sleep(1)
+            return final
+        output = f"{answer.stdout}\n{answer.stderr}"
+        if attempt == SETUP_TRIES or not any(sign in output for sign in HELD_FILE_SIGNS):
+            shutil.rmtree(work, ignore_errors=True)
+            raise subprocess.CalledProcessError(answer.returncode, command,
+                                                answer.stdout, answer.stderr)
+        wait = 5 * attempt
+        say(f"        the new setup file was held by another program (the antivirus, "
+            f"most likely) - trying again in {wait} s ({attempt + 1}/{SETUP_TRIES}) ...")
+        time.sleep(wait)
+    raise AssertionError("not reached")
 
 
 def _resources(exe: str, description: str, numbers: List[str]) -> str:
@@ -435,6 +512,82 @@ def smoke_test(stage: Path, say=print) -> None:
     for pycache in stage.rglob("__pycache__"):          # left by the checks
         shutil.rmtree(pycache, ignore_errors=True)
     shutil.rmtree(stage / "paramgen" / "var", ignore_errors=True)
+
+
+#: A line of generated output that says WHEN it was made - the one thing two
+#: builds of the same lists may differ in.
+_WHEN = re.compile(r"Generated at|generatedAt=")
+
+
+def check_same_as_this_checkout(stage: Path, say=print) -> None:
+    """The setup holds THIS code, and gives what this code gives.  Or no setup.
+
+    Two promises, checked on every build, because a customer gets the one and
+    somebody else may run the other (run.bat, run.sh):
+
+    1. every file of paramgen/ (byte code and var/ aside), of the C library
+       and of the sample projects is byte for byte the one in this checkout;
+    2. its own Python generates what an ordinary Python generates from the
+       same code and the same lists: both sample projects, every file.
+    """
+    # 1 - the same files
+    pairs = [(APP, stage / "paramgen")] + [(REPO / name, stage / name) for name in BESIDE_THE_APP]
+    different: List[str] = []
+    for source, copy in pairs:
+        if source.is_file():
+            if source.read_bytes() != copy.read_bytes():
+                different.append(source.name)
+            continue
+        for path in source.rglob("*"):
+            relative = path.relative_to(source)
+            if not path.is_file() or "__pycache__" in relative.parts \
+                    or path.suffix == ".pyc" or (source == APP and relative.parts[0] in
+                                                 ("var", "packaging")):
+                continue
+            if not (copy / relative).is_file() or (copy / relative).read_bytes() != path.read_bytes():
+                different.append(str(Path(source.name) / relative))
+    if different:
+        raise RuntimeError(f"{len(different)} file(s) of the setup differ from this checkout: "
+                           f"{', '.join(different[:8])}")
+    say("        the setup's files are this checkout's, byte for byte")
+
+    # 2 - the same results, from its own Python and from an ordinary one
+    pythons = {"its own Python": stage / "python" / "python.exe",
+               f"Python {sys.version_info[0]}.{sys.version_info[1]}": Path(sys.executable)}
+    lists = stage / "paramgen" / "var" / "choices.json"
+    kept_lists = lists.read_bytes()
+    results = {}
+    with tempfile.TemporaryDirectory(prefix="pl_build_check_") as work_folder:
+        for label, python in pythons.items():
+            for project in ("test_smart_data", "test_param_table"):
+                copy = Path(work_folder) / label / project
+                shutil.copytree(stage / project, copy)
+                shutil.rmtree(copy / "cg_parameter_list", ignore_errors=True)
+                answer = subprocess.run(
+                    [str(python), "-I", "-B", str(stage / "paramgen" / "bin" / "run_generate.py"),
+                     "-q", "-c", str(copy)], capture_output=True, text=True, cwd=stage)
+                if answer.returncode != 0:
+                    raise RuntimeError(f"{label} could not generate {project}:\n"
+                                       f"{(answer.stdout + answer.stderr).strip()[-800:]}")
+                results[(label, project)] = {
+                    path.relative_to(copy).as_posix():
+                        [line for line in path.read_text(encoding="utf-8").splitlines()
+                         if not _WHEN.search(line)]
+                    for path in sorted((copy / "cg_parameter_list").rglob("*")) if path.is_file()}
+    # what those runs wrote beside the lists is not part of the setup
+    var = stage / "paramgen" / "var"
+    shutil.rmtree(var, ignore_errors=True)
+    var.mkdir(parents=True)
+    lists.write_bytes(kept_lists)
+
+    labels = list(pythons)
+    for project in ("test_smart_data", "test_param_table"):
+        own, other = results[(labels[0], project)], results[(labels[1], project)]
+        if not own or own != other:
+            files = sorted(name for name in set(own) | set(other) if own.get(name) != other.get(name))
+            raise RuntimeError(f"{project}: {labels[0]} and {labels[1]} generate different "
+                               f"code: {', '.join(files) or 'no files at all'}")
+        say(f"        {project}: {len(own)} file(s), the same from both Pythons")
 
 
 def write_the_lists(stage: Path) -> None:

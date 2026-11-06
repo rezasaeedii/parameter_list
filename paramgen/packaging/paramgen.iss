@@ -53,6 +53,10 @@ SolidCompression=yes
 ; A running ParamGen holds its Python open: setup offers to close it.
 CloseApplications=yes
 RestartApplications=no
+; Every install writes what it did - its files, its shortcuts, its entry under
+; Settings > Apps - to "%TEMP%\Setup Log <date> #<n>.txt": where to look when
+; an install went wrong on somebody's machine.
+SetupLogging=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

@@ -866,7 +866,21 @@ html, body {
   background: var(--surface);
 }
 .start-card { width: 100%; max-width: 640px; }
-.start-card h1 { margin: 0 0 10px; font-size: 22px; }
+.start-card h1 { margin: 0 0 2px; font-size: 22px; }
+.start-version { margin: 0 0 12px; font-size: 12px; color: var(--ink-faint); }
+
+/* ⚙ › About ParamGen… - the version above all, as in any Windows program */
+.about { display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 4px 2px; min-width: 360px; }
+.about-logo { width: 96px; height: auto; margin-bottom: 6px; }
+.about-name { font-size: 20px; font-weight: 700; color: var(--ink); }
+.about-what { font-size: 12px; color: var(--ink-soft); }
+.about-version { font-size: 14px; font-weight: 600; color: var(--accent); margin: 6px 0 10px; }
+.about-rows { width: 100%; border-top: 1px solid var(--line); padding-top: 10px;
+  display: grid; gap: 6px; }
+.about-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; font-size: 12px;
+  color: var(--ink-soft); }
+.about-row .mono { color: var(--ink); overflow-wrap: anywhere; }
 .start-lead { margin: 0 0 20px; color: var(--ink-soft); line-height: 1.7; font-size: 13px; }
 .start-actions { display: flex; gap: 10px; margin-bottom: 28px; }
 .start-heading {

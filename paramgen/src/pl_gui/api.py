@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from pl_codegen import __tool_name__, __version__
-from pl_codegen.app_home import LAUNCHER, is_project_file, project_file_in, projects_home
+from pl_codegen.app_home import (APP_DIR, LAUNCHER, is_bundled, is_project_file,
+                                 project_file_in, projects_home)
 from pl_codegen.codegen.files import fixed_tags
 from pl_codegen.codegen.files.param_table_h import system_of
 from pl_codegen.choices import COLUMNS, NUMBERED, default_choices, default_defines
@@ -120,8 +121,7 @@ class Api:
             # it comes back through the same call rather than as an error the
             # front end has to know how to read.
             return {
-                "tool": {"name": __tool_name__, "version": __version__,
-                         "launcher": LAUNCHER},
+                "tool": _tool_info(),
                 "project": None,
                 "recent": self.workspace.recent(),
                 **self._dialogs(),
@@ -144,11 +144,7 @@ class Api:
         indices = _indices_by_row(
             document, per_list=document.config.output.format == FORMAT_PARAM_TABLE)
         return {
-            # 'launcher' is how this machine starts the tool - run.bat or
-            # ./run.sh - for the one sentence of the page that tells somebody
-            # to run it from a terminal.
-            "tool": {"name": __tool_name__, "version": __version__,
-                     "launcher": LAUNCHER},
+            "tool": _tool_info(),
             "project": self._project_info(),
             "recent": self.workspace.recent(),
             **self._dialogs(),
@@ -690,6 +686,20 @@ class Api:
                                              str(request.get("name") or ""))
         return {"ok": path is not None, "selected": path,
                 "message": "" if path else "No such structure type."}
+
+
+def _tool_info() -> Dict[str, Any]:
+    """Which ParamGen this is: what the window title, the start screen and
+    "About ParamGen" show - the version first, the way every Windows program
+    says which one it is.  (Asked for.)
+
+    'launcher' is how this machine starts the tool - run.bat or ./run.sh - for
+    the one sentence of the page that tells somebody to run it from a terminal.
+    """
+    import platform
+    return {"name": __tool_name__, "version": __version__, "launcher": LAUNCHER,
+            "python": platform.python_version(), "folder": str(APP_DIR.parent),
+            "installed": is_bundled()}
 
 
 def _mark_owner(node: Dict[str, Any], owner: str) -> None:

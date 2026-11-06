@@ -512,6 +512,140 @@ def test_a_failed_build_says_why_and_leaves_no_folder(folder):
     return ok, f"exit {code}; folders left {left}; log {log.name if log.is_file() else None}"
 
 
+def test_a_setup_that_differs_from_the_checkout_is_not_made(folder):
+    """One file of the package changed - the build stops and names it."""
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    spec = importlib.util.spec_from_file_location("build_windows", PACKAGING / "build_windows.py")
+    build = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(build)
+    stage = folder / "stage"
+    with contextlib.redirect_stdout(io.StringIO()):
+        build.copy_app(stage)
+    clean = None
+    try:
+        build.check_same_as_this_checkout(stage, say=lambda text: None)
+    except Exception as error:          # noqa: BLE001 - no Python here: the 2nd half stops
+        clean = str(error)
+    tampered = stage / "paramgen" / "src" / "pl_codegen" / "codegen" / "literals.py"
+    tampered.write_text(tampered.read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    try:
+        build.check_same_as_this_checkout(stage, say=lambda text: None)
+        caught = ""
+    except RuntimeError as error:
+        caught = str(error)
+    # the clean copy gets past the files (it has no Python, so the second half stops it)
+    ok = ("differ from this checkout" not in (clean or "")
+          and "differ from this checkout" in caught and "literals.py" in caught)
+    return ok, caught[:160] or "the changed file was not noticed"
+
+
+def test_a_held_setup_file_is_tried_again(folder):
+    """An antivirus holding the new setup does not fail the build.  (Reported.)
+
+    "Resource update error: EndUpdateResource failed" - Inno Setup could not
+    write the icon and version into a setup a scanner was reading.  Here a
+    thread holds the new file the moment it appears, longer than Inno Setup
+    waits on its own; the build must say so, wait and make the setup anyway.
+    """
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    if not WINDOWS:
+        return True, "Windows only"
+    spec = importlib.util.spec_from_file_location("build_windows", PACKAGING / "build_windows.py")
+    build = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(build)
+    iscc = build.find_inno_setup()
+    if iscc is None:
+        return True, "SKIPPED: Inno Setup 6 is not installed"
+    import ctypes
+    from ctypes import wintypes
+    stage = folder / "stage"
+    for name in ("ParamGen.exe", "README.txt", "paramgen/var/choices.json",
+                 "paramgen/docs/parameter_list_user_manual_fa.pdf",
+                 "paramgen/docs/parameter_list_developer_manual_fa.pdf"):
+        (stage / name).parent.mkdir(parents=True, exist_ok=True)
+        (stage / name).write_bytes(b"stand-in")
+    setup = folder / f"ParamGen-Setup-{build.__version__}.exe"
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                     wintypes.HANDLE]
+    held = []
+
+    def hold():                       # what a scanner reading the new .exe looks like
+        deadline = time.time() + 60
+        while time.time() < deadline and not held:
+            # where Inno Setup writes it: the build's working folder
+            new = next(iter(folder.glob(f".making-*/try-*/{setup.name}")), None)
+            if new is not None:
+                handle = kernel32.CreateFileW(str(new), 0x80000000, 0, None, 3, 0, None)
+                if handle and handle != wintypes.HANDLE(-1).value:
+                    held.append(time.time())
+                    time.sleep(9)
+                    kernel32.CloseHandle(handle)
+                    return
+            time.sleep(0.005)
+
+    holder = threading.Thread(target=hold, daemon=True)
+    holder.start()
+    said = []
+    try:
+        made = build.make_setup(iscc, stage, folder, say=said.append)
+    except subprocess.CalledProcessError as error:
+        return False, f"the build failed: {build._reason(error)[:300]}"
+    holder.join(timeout=30)
+    if not held:
+        return True, "SKIPPED: the file could not be held in time on this run"
+    leftovers = [path.name for path in folder.glob(".making-*")]
+    # Held while Inno Setup wrote it: tried again.  Held just after: waited for,
+    # then put in place.  Either way the setup is made.
+    ok = (made == setup and made.is_file() and not leftovers
+          and all("trying again" in line or "waiting" in line for line in said))
+    return ok, (f"held {len(held)} time(s), tried again {len(said)} time(s), "
+                f"then made {made.name}; working folders left: {leftovers}"
+                + ("" if ok else f"; made {made} (wanted {setup}); said {said}"))
+
+
+def test_a_held_old_setup_is_waited_for(folder):
+    """The last build's setup, still held by the antivirus, is replaced once it is let go.
+
+    A build started right after another failed: the setup just made was held,
+    and could not be removed.
+    """
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    spec = importlib.util.spec_from_file_location("build_windows", PACKAGING / "build_windows.py")
+    build = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(build)
+    target = folder / "old.exe"
+    target.write_bytes(b"old")
+    new = folder / "new.exe"
+    new.write_bytes(b"new")
+    calls = []
+
+    def replace():                   # held twice, then let go - as a scanner does
+        calls.append(time.time())
+        if len(calls) < 3:
+            raise PermissionError(32, "The process cannot access the file because it is "
+                                      "being used by another process")
+        os.replace(new, target)
+
+    said = []
+    kept = build.time.sleep
+    build.time.sleep = lambda seconds: None
+    try:
+        build.patiently(replace, "putting old.exe in place", said.append)
+    finally:
+        build.time.sleep = kept
+    ok = target.read_bytes() == b"new" and len(calls) == 3 and len(said) == 1
+    return ok, f"tried {len(calls)} times, said: {said[0].strip() if said else None}"
+
+
 def test_prepare_loads_and_starts_nothing(folder):
     """run_gui.py --prepare, what the setup runs: loads what a start loads, and ends."""
     port = free_port()
@@ -519,6 +653,24 @@ def test_prepare_loads_and_starts_nothing(folder):
                              "-p", str(port)], capture_output=True, text=True, timeout=120)
     ok = answer.returncode == 0 and server_module.port_is_free(port) and not answer.stdout
     return ok, f"exit {answer.returncode}; {answer.stderr.strip()[-200:] or 'said nothing'}"
+
+
+def test_the_version_is_shown_like_any_program(folder):
+    """Title bar, start screen and About say which ParamGen this is.  (Asked for.)"""
+    from pl_codegen import __version__
+    from pl_gui.api import _tool_info
+    tool = _tool_info()
+    web = APP / "src" / "pl_gui" / "web"
+    app_js = (web / "app.js").read_text(encoding="utf-8")
+    index = (web / "index.html").read_text(encoding="utf-8")
+    title = app_js.split("  windowTitle(state) {", 1)[1].split("\n  },", 1)[0]
+    about = app_js.split("  about() {", 1)[1].split("\n  },", 1)[0]
+    ok = (tool["version"] == __version__ and {"python", "folder", "installed"} <= set(tool)
+          and "state.tool.version" in title and "APP_TITLE" in title
+          and 'data-action="about">About ParamGen' in index
+          and 'id="start-version"' in index and "tool.version" in about
+          and '"about": () => this.about()' in app_js)
+    return ok, f"version {tool['version']}, Python {tool['python']}, installed {tool['installed']}"
 
 
 def test_run_bat_uses_the_bundled_python_first(folder):
@@ -555,7 +707,12 @@ CASES = [
     ("the setup compiles", test_the_setup_compiles),
     ("a failed build says why, leaves no folder",
      test_a_failed_build_says_why_and_leaves_no_folder),
+    ("a setup unlike the checkout is not made",
+     test_a_setup_that_differs_from_the_checkout_is_not_made),
+    ("a held setup file is tried again", test_a_held_setup_file_is_tried_again),
+    ("a held old setup is waited for", test_a_held_old_setup_is_waited_for),
     ("--prepare loads and starts nothing", test_prepare_loads_and_starts_nothing),
+    ("the version is shown like any program", test_the_version_is_shown_like_any_program),
     ("run.bat uses the bundled Python first", test_run_bat_uses_the_bundled_python_first),
 ]
 

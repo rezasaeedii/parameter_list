@@ -120,7 +120,7 @@ const app = {
       name.textContent = "no project open";
       name.title = "";
       name.classList.remove("dirty");
-      document.title = APP_TITLE;
+      document.title = this.windowTitle(state);
       document.getElementById("status-counts").textContent = "";
       setStatus("No project open");
       return;
@@ -223,6 +223,8 @@ const app = {
      places that show one, and which of the two screens is up. */
   paintProject(state) {
     const open = !!state.project;
+    document.getElementById("start-version").textContent =
+      state.tool && state.tool.version ? `Version ${state.tool.version}` : "";
     document.getElementById("start-screen").hidden = open;
     document.getElementById("layout").hidden = !open;
     document.querySelector(".bar-edit").hidden = !open;
@@ -312,9 +314,32 @@ ${this.formatName()}`
      sometimes named the wrong one; the sublist is in the bar below the title
      anyway.  (Asked for.) */
   windowTitle(state) {
+    /* With the version, the way every Windows program says which one it is:
+       "Parameter List Editor 02.00.00".  (Asked for.) */
+    const program = `${APP_TITLE} ${(state.tool && state.tool.version) || ""}`.trim();
     const file = state.project && state.project.file;
-    if (!file) return APP_TITLE;
-    return `${state.dirty ? "*" : ""}${file} — ${APP_TITLE}`;
+    if (!file) return program;
+    return `${state.dirty ? "*" : ""}${file} — ${program}`;
+  },
+
+  /* ⚙ › About ParamGen…: which ParamGen this is, as Help › About says in
+     every Windows program - the version above all, and where it runs from. */
+  about() {
+    const tool = (this.state && this.state.tool) || {};
+    const row = (label, value) => `<div class="about-row"><span>${escapeHtml(label)}</span>
+      <span class="mono">${escapeHtml(value)}</span></div>`;
+    showModal("About ParamGen", `
+      <div class="about">
+        <img src="logo.png" alt="" class="about-logo">
+        <div class="about-name">ParamGen</div>
+        <div class="about-what">Parameter list editor and code generator</div>
+        <div class="about-version">Version ${escapeHtml(tool.version || "?")}</div>
+        <div class="about-rows">
+          ${row("Runs from", tool.folder || "?")}
+          ${row("Kind", tool.installed ? "installed program (setup)" : "copy of the repository")}
+          ${row("Python", tool.python || "?")}
+        </div>
+      </div>`);
   },
 
   /* Nothing that replaces what is open may throw unsaved work away in silence.
@@ -1879,6 +1904,7 @@ ${item.file}
       "project-settings": () => this.projectSettings(),
       "choices": () => this.editLists(),
       "theme": () => this.toggleTheme(),
+      "about": () => this.about(),
     });
     /* one place that closes every menu: a click anywhere else, or Escape */
     document.addEventListener("click", () => {

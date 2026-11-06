@@ -54,7 +54,7 @@ echo.
 if "%EXITCODE%"=="0" (
     echo     Done. The setup is in %DIST%
     echo     Give that one ParamGen-Setup-....exe file to the users.
-    start "" explorer "%DIST%"
+    if not defined PARAMGEN_NO_EXPLORER start "" explorer "%DIST%"
 ) else (
     echo     The setup was NOT built - the message above says why.
     echo     It is also in %DIST%\build-log.txt
