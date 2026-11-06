@@ -472,6 +472,46 @@ def test_the_setup_compiles(folder):
     return True, f"{setup.name}, {setup.stat().st_size // 1024} KB"
 
 
+def test_a_failed_build_says_why_and_leaves_no_folder(folder):
+    """A step that fails is named, with its reason; no half-made folder stays behind.
+
+    A build that stopped half way left dist/ParamGen-<version>-windows-x64
+    with only python/ in it, and no setup - and nothing said why.
+    """
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    spec = importlib.util.spec_from_file_location("build_windows", PACKAGING / "build_windows.py")
+    build = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(build)
+    if build.find_inno_setup() is None or shutil.which("gcc") is None:
+        return True, "SKIPPED: the build's tools (gcc, Inno Setup) are not here"
+
+    def broken(python, target):
+        target.mkdir(parents=True)
+        (target / "python.exe").write_bytes(b"half")
+        raise OSError("the disk is full (a stand-in)")
+
+    build.copy_python = broken
+    build.find_python = lambda: pathlib.Path(sys.base_prefix)
+    build.python_version = lambda python: "3.x"
+    kept = sys.argv
+    sys.argv = ["build_windows.py", "--out", str(folder)]
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said):
+            code = build.main()
+    finally:
+        sys.argv = kept
+    text = said.getvalue()
+    log = folder / build.LOG_NAME
+    left = [path.name for path in folder.iterdir() if path.is_dir()]
+    ok = (code == 1 and "FAILED while copying Python" in text
+          and "the disk is full" in text and not left
+          and log.is_file() and "FAILED while copying Python" in log.read_text(encoding="utf-8"))
+    return ok, f"exit {code}; folders left {left}; log {log.name if log.is_file() else None}"
+
+
 def test_prepare_loads_and_starts_nothing(folder):
     """run_gui.py --prepare, what the setup runs: loads what a start loads, and ends."""
     port = free_port()
@@ -513,6 +553,8 @@ CASES = [
     ("build_setup.bat builds with what it needs", test_build_setup_bat_builds_with_what_it_needs),
     ("an upgrade keeps the machine's lists", test_an_upgrade_keeps_the_machine_lists),
     ("the setup compiles", test_the_setup_compiles),
+    ("a failed build says why, leaves no folder",
+     test_a_failed_build_says_why_and_leaves_no_folder),
     ("--prepare loads and starts nothing", test_prepare_loads_and_starts_nothing),
     ("run.bat uses the bundled Python first", test_run_bat_uses_the_bundled_python_first),
 ]

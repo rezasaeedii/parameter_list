@@ -112,35 +112,104 @@ def main() -> int:
 
     name = f"ParamGen-{__version__}-{PLATFORM}"
     out = arguments.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
     stage = out / name
-    print(f"Building {name}")
-    print(f"  Python : {python}  ({python_version(python)})")
-    if stage.exists():
-        shutil.rmtree(stage)
-    stage.mkdir(parents=True)
+    setup = out / f"ParamGen-Setup-{__version__}.exe"
+    log = _Log(out / LOG_NAME)
+    log.say(f"Building ParamGen-Setup-{__version__}.exe - this takes about a minute.")
+    log.say(f"  Python : {python}  ({python_version(python)})")
 
-    copy_python(python, stage / "python")
-    copy_app(stage)
-    build_launchers(stage)
-    write_bundle_file(stage, python)
-    write_readme(stage)
-    smoke_test(stage)
-    precompile(stage)
-    write_the_lists(stage)
+    # Every step says what it does before it starts: the copying and the
+    # compressing are long and silent, and a window that says nothing for a
+    # minute looks stuck - closing it left a half-made folder and no setup.
+    steps = [
+        ("clearing the last build", lambda: _clear(stage, setup)),
+        ("copying Python", lambda: copy_python(python, stage / "python")),
+        ("copying ParamGen", lambda: copy_app(stage)),
+        ("making ParamGen.exe", lambda: build_launchers(stage)),
+        ("writing the package notes", lambda: (write_bundle_file(stage, python),
+                                               write_readme(stage))),
+        ("checking that the copy runs on its own", lambda: smoke_test(stage, log.say)),
+        ("compiling ParamGen's code", lambda: precompile(stage)),
+        ("adding the company's drop-down lists", lambda: write_the_lists(stage)),
+        ("making the setup (the longest step)", lambda: make_setup(iscc, stage, out)),
+    ]
+    if arguments.zip:
+        steps.append(("making the zip", lambda: make_zip(stage, out / f"{name}.zip")))
+    for number, (title, step) in enumerate(steps, start=1):
+        log.say(f"  [{number}/{len(steps)}] {title} ...")
+        try:
+            step()
+        except (Exception, SystemExit) as error:          # noqa: BLE001 - said, and stops
+            log.say("")
+            log.say(f"  FAILED while {title}:")
+            log.say(f"    {_reason(error)}")
+            # no half-made folder left behind to wonder about
+            shutil.rmtree(stage, ignore_errors=True)
+            log.say("")
+            log.say(f"  Nothing was built. All of the above is in {log.path}")
+            log.close()
+            return 1
 
-    setup = make_setup(iscc, stage, out)
-    print(f"  setup  : {setup}  ({megabytes(setup.stat().st_size)})")
+    log.say("")
+    log.say(f"  setup  : {setup}  ({megabytes(setup.stat().st_size)})")
     if arguments.zip:
         archive = out / f"{name}.zip"
-        make_zip(stage, archive)
-        print(f"  zip    : {archive}  ({megabytes(archive.stat().st_size)})")
+        log.say(f"  zip    : {archive}  ({megabytes(archive.stat().st_size)})")
     # What is handed over is the setup; the folder it was made from is only
     # kept when asked for - beside it, it was one more thing to wonder about.
     if arguments.keep_folder:
-        print(f"  folder : {stage}  ({megabytes(folder_size(stage))})")
+        log.say(f"  folder : {stage}  ({megabytes(folder_size(stage))})")
     else:
         shutil.rmtree(stage, ignore_errors=True)
+    log.close()
     return 0
+
+
+#: Written into the output folder by every build: what it said, step by step -
+#: read after the window is gone.
+LOG_NAME = "build-log.txt"
+
+
+class _Log:
+    """Says a line in the window and keeps it for build-log.txt."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.lines: List[str] = [time.strftime("%Y-%m-%d %H:%M:%S")]
+
+    def say(self, text: str) -> None:
+        print(text, flush=True)
+        self.lines.append(text)
+
+    def close(self) -> None:
+        try:
+            self.path.write_text("\n".join(self.lines) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+
+def _clear(stage: Path, setup: Path) -> None:
+    """Remove what the last build of this version left - or say what holds it."""
+    try:
+        if stage.exists():
+            shutil.rmtree(stage)
+        if setup.exists():
+            setup.unlink()
+    except OSError as error:
+        raise RuntimeError(f"{error}. Is a ParamGen started from the dist folder still "
+                           f"open, or is the setup file open somewhere? Close it and try "
+                           f"again.") from error
+    stage.mkdir(parents=True)
+
+
+def _reason(error: BaseException) -> str:
+    """One readable reason, with the output of a tool that failed."""
+    if isinstance(error, subprocess.CalledProcessError):
+        output = "\n".join(part for part in (error.stdout, error.stderr) if part)
+        tool = Path(str(error.cmd[0])).name if error.cmd else "a tool"
+        return f"{tool} failed (exit {error.returncode}):\n{output.strip()[-2000:]}"
+    return f"{type(error).__name__}: {error}"
 
 
 # -- the Python ------------------------------------------------------------------
@@ -221,7 +290,7 @@ def zip_the_library(target: Path) -> None:
     byte code is the bundled Python's own, compiled by it.
     """
     subprocess.run([str(target / "python.exe"), "-I", "-c", _ZIP_THE_LIBRARY, str(target)],
-                   check=True, cwd=target)
+                   check=True, cwd=target, capture_output=True, text=True)
 
 
 # -- the app ---------------------------------------------------------------------------
@@ -250,10 +319,11 @@ def build_launchers(stage: Path) -> None:
         rc.write_text(_resources("ParamGen.exe", "ParamGen - parameter list editor",
                                  version_numbers()), encoding="utf-8")
         subprocess.run(["windres", str(rc), "-O", "coff", "-o", str(work / "resources.o")],
-                       check=True, cwd=work)
+                       check=True, cwd=work, capture_output=True, text=True)
         subprocess.run(["gcc", "-O2", "-s", "-static", "-municode", "-mwindows",
                         str(PACKAGING / "launcher.c"), str(work / "resources.o"),
-                        "-o", str(stage / "ParamGen.exe")], check=True, cwd=work)
+                        "-o", str(stage / "ParamGen.exe")],
+                       check=True, cwd=work, capture_output=True, text=True)
 
 
 def find_inno_setup() -> Optional[Path]:
@@ -279,7 +349,8 @@ def make_setup(iscc: Path, stage: Path, out: Path) -> Path:
     subprocess.run([str(iscc), "/Q", f"/DAppVersion={__version__}",
                     f"/DVersionNumbers={'.'.join(version_numbers())}",
                     f"/DSourceDir={stage}", f"/DOutputDir={out}",
-                    str(PACKAGING / "paramgen.iss")], check=True, cwd=PACKAGING)
+                    str(PACKAGING / "paramgen.iss")],
+                   check=True, cwd=PACKAGING, capture_output=True, text=True)
     return out / f"ParamGen-Setup-{__version__}.exe"
 
 
@@ -345,7 +416,7 @@ def write_readme(stage: Path) -> None:
 
 
 # -- checks and the zip ------------------------------------------------------------
-def smoke_test(stage: Path) -> None:
+def smoke_test(stage: Path, say=print) -> None:
     """The copy really runs on its own: its Python, tkinter, the tool."""
     python = stage / "python" / "python.exe"
     checks = [
@@ -360,7 +431,7 @@ def smoke_test(stage: Path) -> None:
         if answer.returncode != 0:
             raise SystemExit(f"smoke test failed: {' '.join(command)}\n{answer.stdout}"
                              f"{answer.stderr}")
-        print(f"  check  : {answer.stdout.strip().splitlines()[-1]}")
+        say(f"        {answer.stdout.strip().splitlines()[-1]}")
     for pycache in stage.rglob("__pycache__"):          # left by the checks
         shutil.rmtree(pycache, ignore_errors=True)
     shutil.rmtree(stage / "paramgen" / "var", ignore_errors=True)

@@ -44,6 +44,8 @@ if defined GCC_BIN set "PATH=%PATH%;%GCC_BIN%"
 
 :build
 echo.
+echo     Do not close this window - it says when it is done.
+echo.
 "%PYTHON%" build_windows.py %*
 set EXITCODE=%ERRORLEVEL%
 
@@ -55,6 +57,7 @@ if "%EXITCODE%"=="0" (
     start "" explorer "%DIST%"
 ) else (
     echo     The setup was NOT built - the message above says why.
+    echo     It is also in %DIST%\build-log.txt
 )
 echo.
 pause
