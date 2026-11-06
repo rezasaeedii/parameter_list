@@ -535,7 +535,7 @@ def test_no_external_dependency(_project: Path) -> None:
     where fixing it is cheap.
     """
     standard = set(sys.stdlib_module_names)
-    ours = {"pl_codegen", "pl_gui", "tests", "setup_environment"}
+    ours = {"pl_codegen", "pl_gui", "pl_install", "tests", "setup_environment"}
 
     offenders = []
     for path in sorted(APP_DIR.rglob("*.py")):
@@ -1041,13 +1041,19 @@ def test_the_dialogs_start_where_the_project_is(work: Path) -> None:
     app (never inside it: the app folder is not written to while anybody
     works), and the sublist dialogs at the project's sublist folder.  The
     system's dialog and the page's own start at the same places.
+
+    "Beside the app" is a checkout's place.  An installed or unzipped package
+    starts New in Documents instead (app_home.projects_home): its folder is
+    replaced by every upgrade.  So the place is asked for, not written here.
     """
     from pl_codegen.app_home import APP_DIR as APP
+    from pl_codegen.app_home import projects_home
     from pl_gui.api import CHOICES, start_folder
 
+    home = projects_home()
     document, api, config = open_copy(work)
     project, lists = config.parent, document.config.inputs.model_directory
-    for what, wanted in (("project", project), ("project-location", APP.parent),
+    for what, wanted in (("project", project), ("project-location", home),
                          ("sub-list", lists), ("sub-list-location", lists)):
         equal(start_folder(api.workspace, what).resolve(), wanted.resolve(),
               f"where the '{what}' dialog starts")
@@ -1062,14 +1068,14 @@ def test_the_dialogs_start_where_the_project_is(work: Path) -> None:
     opened = api.browse_projects({"directory": "", "for": "open"})
     equal(Path(opened["directory"]).resolve(), project.resolve(), "in-page Open")
     made = api.browse_projects({"directory": "", "for": "new"})
-    equal(Path(made["directory"]).resolve(), APP.parent.resolve(), "in-page New")
+    equal(Path(made["directory"]).resolve(), home.resolve(), "in-page New")
 
     # With no project open and none recent, every dialog starts beside the app:
     # not at a drive root, and not inside the app.
     nothing = Workspace(work / "no_settings.json")
     for what in CHOICES:
         place = start_folder(nothing, what).resolve()
-        equal(place, APP.parent.resolve(), f"'{what}' with nothing open")
+        equal(place, home.resolve(), f"'{what}' with nothing open")
         check(place != APP.resolve() and APP.resolve() not in place.parents,
               f"'{what}' never starts inside the app")
     equal(Workspace(work / "no_settings.json").recent(), [],
@@ -2418,9 +2424,12 @@ def test_the_browser_can_always_write_its_errors(work: Path) -> None:
                 "sys.stderr.flush()\n"
                 f"pathlib.Path({str(mark)!r}).write_text('done')\n"
                 "time.sleep(1)\n")
-    kept = server.find_browser, server.app_window_command
+    kept = server.find_browser, server.app_window_command, server.WINDOW_START_SECONDS
     server.find_browser = lambda: sys.executable
     server.app_window_command = lambda browser, url, profile: [browser, "-c", stand_in]
+    # The stand-in never loads the page, so it counts as opened once it has run
+    # this long (in real use 30 s - a page that connects says so at once).
+    server.WINDOW_START_SECONDS = 1.0
     try:
         gui = server.GuiServer(None, port=8765)
         check(gui._open_app_window(str(work)), "a browser still running counts as opened")
@@ -2428,7 +2437,7 @@ def test_the_browser_can_always_write_its_errors(work: Path) -> None:
         while not mark.exists() and time.time() < give_up:
             time.sleep(0.2)
     finally:
-        server.find_browser, server.app_window_command = kept
+        server.find_browser, server.app_window_command, server.WINDOW_START_SECONDS = kept
     check(mark.exists(), "a browser writing 300 KB of errors was blocked")
 
 

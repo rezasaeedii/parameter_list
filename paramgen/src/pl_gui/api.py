@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from pl_codegen import __tool_name__, __version__
-from pl_codegen.app_home import APP_DIR, LAUNCHER, is_project_file, project_file_in
+from pl_codegen.app_home import LAUNCHER, is_project_file, project_file_in, projects_home
 from pl_codegen.codegen.files import fixed_tags
 from pl_codegen.codegen.files.param_table_h import system_of
 from pl_codegen.choices import COLUMNS, NUMBERED, default_choices, default_defines
@@ -996,7 +996,9 @@ def start_folder(workspace: Workspace, what: str) -> Path:
       * Open project: the folder the open project's file is in; else the last
         project's; else beside the app;
       * New project: beside the app - the folder paramgen/ is in.  Never inside
-        it: the app folder is not written to while anybody works;
+        it: the app folder is not written to while anybody works.  In a
+        package (an installed or unzipped ParamGen) the person's Documents
+        instead - see app_home.projects_home;
       * a parameter sublist, to add or to make: the project's sublist folder.
     """
     config = workspace.config
@@ -1004,9 +1006,9 @@ def start_folder(workspace: Workspace, what: str) -> Path:
         if config is not None:
             return config.path.parent
         last = workspace.last()
-        return last.parent if last is not None else APP_DIR.parent
+        return last.parent if last is not None else projects_home()
     if what == "project-location" or config is None:
-        return APP_DIR.parent
+        return projects_home()
     folder = config.inputs.model_directory
     return folder if folder.is_dir() else config.path.parent
 

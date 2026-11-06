@@ -48,6 +48,7 @@ SUITES = [
     ("structure types", "tests/run_struct_test.py"),
     ("enumerations", "tests/run_enum_test.py"),
     ("the parameter-table format", "tests/run_paramtable_test.py"),
+    ("the offline package", "tests/run_package_test.py"),
     ("generated code compiles and runs", "tests/run_compile_test.py"),
 ]
 

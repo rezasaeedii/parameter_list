@@ -12,6 +12,8 @@ REM  system cannot execute the specified program") - while a python.exe that
 REM  works sits a few folders further on.  "Python was not found on this
 REM  machine" was then all anybody was told, on a machine that had Python.
 REM  So every Python is tried, in this order, and the first good one is used:
+REM      0. the Python a ParamGen package brings along, ..\..\python - the
+REM         machine may have no Python at all (paramgen\packaging\README.md)
 REM      1. every python.exe on the PATH (only .exe: a python.bat shim run from
 REM         here would never come back to this file)
 REM      2. the Python 3 the py launcher knows
@@ -21,6 +23,9 @@ REM  No setlocal here: PYTHON has to reach the file that called this one.
 REM ===========================================================================
 set "PYTHON="
 set "PYTHON_TOO_OLD="
+
+call :try "%~dp0..\..\python\python.exe"
+if defined PYTHON goto :eof
 
 for /f "delims=" %%p in ('where python.exe 2^>nul') do call :try "%%~p"
 if defined PYTHON goto :eof

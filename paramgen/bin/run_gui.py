@@ -27,10 +27,19 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR / "src"))
 
-from pl_codegen.app_home import PROJECT_FILE_NAME, last_project  # noqa: E402
+import logging  # noqa: E402
+
+from pl_codegen.app_home import PROJECT_FILE_NAME, VAR_DIR, last_project  # noqa: E402
 from pl_codegen.errors import CodeGeneratorError  # noqa: E402
-from pl_codegen.logging_utils import setup_logging  # noqa: E402
-from pl_gui.server import GuiServer           # noqa: E402
+from pl_codegen.logging_utils import get_logger, setup_logging  # noqa: E402
+import time  # noqa: E402
+
+from pl_gui.server import (DEFAULT_PORT, PORT_TRIES, GuiServer,  # noqa: E402
+                           ask_to_show, claim_the_editor, find_running_editor)
+
+#: Where the editor writes what it would print, when it has no console to print
+#: to - started from the ParamGen shortcut, by pythonw.
+LOG_FILE = VAR_DIR / "editor.log"
 
 
 def main() -> int:
@@ -41,15 +50,39 @@ def main() -> int:
                              f"{PROJECT_FILE_NAME}. Default: the one opened last")
     parser.add_argument("-c", "--config", type=Path, default=None,
                         help="the same thing, spelled as an option")
-    parser.add_argument("-p", "--port", type=int, default=8765, help="port to listen on")
+    parser.add_argument("-p", "--port", type=int, default=DEFAULT_PORT,
+                        help=f"port to listen on; when it is taken, the next free one "
+                             f"of {PORT_TRIES} is used")
     parser.add_argument("--no-browser", action="store_true",
-                        help="do not open anything; just print the address")
+                        help="do not open anything; just print the address, and keep "
+                             "running until Ctrl+C")
     parser.add_argument("--tab", action="store_true",
                         help="open a tab in the default browser instead of a "
                              "separate application window")
     arguments = parser.parse_args()
 
     setup_logging()
+
+    opening = not arguments.no_browser
+    # Started again while it runs - a second click on the shortcut - the editor
+    # that runs shows one more window, and nothing else starts.  A second
+    # server used to bind the same port and edit the same lists behind the
+    # first one's back.
+    if opening:
+        running = find_running_editor(arguments.port)
+        if running is not None and ask_to_show(running):
+            get_logger().info("the editor already runs on port %d - showed it", running)
+            return 0
+        # Kept for as long as this editor runs (see claim_the_editor).
+        global _CLAIM
+        _CLAIM = claim_the_editor()
+        if _CLAIM is None:
+            return _wait_for_the_other_start(arguments.port)
+
+    # Only now: the log is the one of the editor that serves, and a second
+    # start that just asked for a window must not empty it.
+    if sys.stderr is None:
+        _log_to_file()
 
     # No project is a normal way to start: the editor shows its start screen
     # with the recent projects on it, which is exactly what a machine that has
@@ -58,12 +91,69 @@ def main() -> int:
     try:
         server = GuiServer(chosen, port=arguments.port)
     except CodeGeneratorError as error:
-        print(error)
+        _tell(str(error))
         return 2
 
-    server.serve_forever(open_browser=not arguments.no_browser,
-                         app_window=not arguments.tab)
+    # The port asked for, or - when the editor opens its own window, so nobody
+    # has to type the address - the next free one.
+    last = arguments.port + (PORT_TRIES if opening else 1)
+    while True:
+        try:
+            server.bind()
+            break
+        except OSError as error:
+            if server.port + 1 >= last:
+                _tell(f"The editor could not start: port {server.port} is in use "
+                      f"({error}).\n\nStart it with another port: run.bat editor -p 9000")
+                return 3
+            server.port += 1
+
+    server.serve_forever(open_browser=opening, app_window=not arguments.tab)
     return 0
+
+
+#: This editor's claim on being the one of the session, held until it ends.
+_CLAIM = None
+
+#: How long a start waits for another that is still on its way up.
+WAIT_FOR_THE_OTHER_SECONDS = 90
+
+
+def _wait_for_the_other_start(port: int) -> int:
+    """Another start of the editor is under way: show it once it serves."""
+    deadline = time.monotonic() + WAIT_FOR_THE_OTHER_SECONDS
+    while time.monotonic() < deadline:
+        running = find_running_editor(port)
+        if running is not None and ask_to_show(running):
+            get_logger().info("another start of the editor came up on port %d - showed it",
+                              running)
+            return 0
+        time.sleep(0.5)
+    _tell("ParamGen is already starting, or running without answering. Wait a moment "
+          "and start it again - or end pythonw.exe in the Task Manager.")
+    return 3
+
+
+def _log_to_file() -> None:
+    """With no console (pythonw), what would be printed goes to var/editor.log."""
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(LOG_FILE, mode="w", encoding="utf-8")
+    except OSError:
+        return
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-8s %(message)s"))
+    get_logger().addHandler(handler)
+
+
+def _tell(message: str) -> None:
+    """Say why the editor did not start - in a message box when there is no console."""
+    if sys.stderr is not None:
+        print(message)
+        return
+    get_logger().error(message)
+    if sys.platform.startswith("win"):
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, "ParamGen", 0x10)
 
 
 if __name__ == "__main__":

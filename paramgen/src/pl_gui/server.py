@@ -12,14 +12,20 @@ It serves the files in ``web/`` and answers the JSON calls of
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
+import sys
 import tempfile
 import threading
+import time
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Optional
+from typing import Callable, List, Optional, Set
 
+from pl_codegen import __tool_name__, __version__
 from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.logging_utils import get_logger
 
@@ -39,11 +45,58 @@ CONTENT_TYPES = {
 }
 
 
+#: The first port the editor tries.  When something else holds it, the next
+#: free one of :data:`PORT_TRIES` is taken.
+DEFAULT_PORT = 8765
+
+#: How many ports, from the one asked for, are tried before giving up.
+PORT_TRIES = 20
+
+#: How long the server waits, once its last page has gone, before it stops.
+#: Reloading a page closes it and opens it again within a second, so the wait
+#: is what tells a reload from a window that was closed.
+CLOSE_GRACE_SECONDS = 8.0
+
+#: How long a window the server started may take for its page to connect.
+#: A browser's first start on a fresh profile, on a slow machine, is seconds.
+WINDOW_START_SECONDS = 30.0
+
+#: How long, after the browser process the server started has ended, a page
+#: may still connect - from the process the browser relaunched itself as, or
+#: handed the window to.  Nothing by then: the browser could not start.
+WINDOW_RELAUNCH_SECONDS = 8.0
+
+#: How long, after a window it started has ended, the server waits for that
+#: window's page to say goodbye before it counts what is still open.
+WINDOW_GOODBYE_SECONDS = 1.0
+
+#: The actions the server answers itself, before the Api sees the request.
+#: The leading underscore keeps them apart from every Api action.
+HELLO = "_hello"
+SHOW = "_show"
+PAGE_OPEN = "_page_open"
+PAGE_CLOSED = "_page_closed"
+
+
+class _ExclusiveServer(ThreadingHTTPServer):
+    """A ThreadingHTTPServer that a second server cannot share its port with.
+
+    http.server turns SO_REUSEADDR on, and on Windows that lets a SECOND
+    server bind the very port the first one listens on - with no error, while
+    every request still goes to the first.  A second editor then showed and
+    changed the first one's project.  (Found in the 2026-10-28 review.)
+    Elsewhere SO_REUSEADDR only spares a wait after a restart, so it stays.
+    """
+
+    allow_reuse_address = not sys.platform.startswith("win")
+    daemon_threads = True
+
+
 class GuiServer:
     """Serves the GUI on ``http://127.0.0.1:<port>``."""
 
     def __init__(self, project: Optional[Path] = None, host: str = "127.0.0.1",
-                 port: int = 8765) -> None:
+                 port: int = DEFAULT_PORT) -> None:
         """*project* is the project file to open at startup, or ``None``.
 
         None is a normal state, not a failure: the editor starts on its start
@@ -57,14 +110,39 @@ class GuiServer:
             self.workspace.open(project)
         self.api = Api(self.workspace)
         self._httpd: Optional[ThreadingHTTPServer] = None
+        self.lifetime: Optional[_Lifetime] = None
+        self._app_window = True
+        self._profiles: List[tempfile.TemporaryDirectory] = []
+        #: set by every page that opens - how a window the server started is
+        #: known to be there (see _open_app_window)
+        self._page_seen = threading.Event()
 
     @property
     def url(self) -> str:
         return f"http://{self.host}:{self.port}/"
 
-    def serve_forever(self, open_browser: bool = True, app_window: bool = True) -> None:
-        handler = _make_handler(self.api)
-        self._httpd = ThreadingHTTPServer((self.host, self.port), handler)
+    def bind(self) -> None:
+        """Take the port, or raise OSError when something else already has it."""
+        if self._httpd is None:
+            self._httpd = _ExclusiveServer((self.host, self.port),
+                                           _make_handler(self.api, self))
+
+    def serve_forever(self, open_browser: bool = True, app_window: bool = True,
+                      close_with_window: Optional[bool] = None) -> None:
+        """Serve until stopped.
+
+        *close_with_window* - the default whenever a window is opened - stops
+        the server once the last window or tab showing the editor is closed,
+        so closing the editor closes the program.  It used to keep running in
+        its console until somebody closed that too, and started from a
+        shortcut there is no console to close.  (Asked for.)
+        """
+        self.bind()
+        if close_with_window is None:
+            close_with_window = open_browser
+        self._app_window = app_window
+        if close_with_window:
+            self.lifetime = _Lifetime(self.stop)
 
         logger = get_logger()
         logger.info("GUI running at %s (loopback only - no network access)", self.url)
@@ -73,20 +151,33 @@ class GuiServer:
             logger.info("project: %s  (%s)", config.project.name, config.path)
         else:
             logger.info("no project open - choose one in the editor")
-        logger.info("press Ctrl+C to stop")
+        logger.info("closing the editor's window stops it" if close_with_window
+                    else "press Ctrl+C to stop")
 
-        profile = None
         if open_browser:
-            profile = tempfile.TemporaryDirectory(prefix="pl_editor_")
-            threading.Timer(0.6, lambda: self._open(app_window, profile.name)).start()
+            threading.Timer(0.6, self.show).start()
         try:
             self._httpd.serve_forever()
         except KeyboardInterrupt:
             logger.info("stopping")
         finally:
             self._httpd.server_close()
-            if profile is not None:
+            if self.lifetime is not None:
+                self.lifetime.end_windows()
+            for profile in self._profiles:
                 profile.cleanup()
+
+    def show(self) -> None:
+        """Open one more window (or tab) on this editor.
+
+        A second start of the editor, while this one runs, ends up here: it
+        asks this server for a window instead of starting a server of its own
+        on the same lists.
+        """
+        profile = tempfile.TemporaryDirectory(prefix="pl_editor_",
+                                              ignore_cleanup_errors=True)
+        self._profiles.append(profile)
+        self._open(self._app_window, profile.name)
 
     def _open(self, app_window: bool, profile_directory: str) -> None:
         """Show the editor: as its own window if possible, else as a browser tab."""
@@ -120,6 +211,7 @@ class GuiServer:
         # never fills; it is read only when the browser dies at once, to say why.
         # Closing it here is fine: the browser keeps a handle of its own.
         with tempfile.TemporaryFile() as errors:
+            self._page_seen.clear()
             try:
                 process = subprocess.Popen(command,
                                            stdout=subprocess.DEVNULL,
@@ -128,12 +220,29 @@ class GuiServer:
                 logger.warning("could not start %s (%s)", Path(browser).name, error)
                 return False
 
-            # A browser that refuses to start does so immediately; give it a
-            # moment and fall back to the default browser if it is already gone.
-            try:
-                process.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
+            # The window is there when its page connects - not when the process
+            # started here stays.  Edge may relaunch itself to finish an update,
+            # or hand the window to another of its processes; the process
+            # started here then ends at once while the window is fine.  Taking
+            # that for a failure opened the default browser as well, and a
+            # window closed within its first two seconds did the same.
+            started = time.monotonic()
+            ended: Optional[float] = None
+            while not self._page_seen.wait(0.25):
+                now = time.monotonic()
+                if ended is None and process.poll() is not None:
+                    ended = now
+                if ended is not None and now - ended > WINDOW_RELAUNCH_SECONDS:
+                    break                       # it ended, and nothing came instead
+                if ended is None and now - started > WINDOW_START_SECONDS:
+                    logger.warning("%s runs, but its page has not connected yet",
+                                   Path(browser).name)
+                    break
+
+            if self._page_seen.is_set() or process.poll() is None:
                 logger.info("opened in a separate window (%s)", Path(browser).name)
+                if self.lifetime is not None and process.poll() is None:
+                    self.lifetime.watch(process)
                 return True
 
             errors.seek(0)
@@ -144,10 +253,229 @@ class GuiServer:
 
     def stop(self) -> None:
         if self._httpd is not None:
-            self._httpd.shutdown()
+            # shutdown() waits for serve_forever() to return, and may be
+            # called from a request of this very server: never block on it.
+            threading.Thread(target=self._httpd.shutdown, daemon=True).start()
+
+    def answer(self, action: str, request: dict) -> Optional[dict]:
+        """The server's own actions (see :data:`HELLO`), or ``None`` for an Api one."""
+        if action == HELLO:
+            return {"ok": True, "tool": __tool_name__, "version": __version__,
+                    "closesWithWindow": self.lifetime is not None}
+        if action == SHOW:
+            threading.Thread(target=self.show, daemon=True).start()
+            return {"ok": True}
+        if action in (PAGE_OPEN, PAGE_CLOSED):
+            page = str(request.get("page") or "")
+            if action == PAGE_OPEN:
+                self._page_seen.set()
+            if self.lifetime is not None and page:
+                if action == PAGE_OPEN:
+                    self.lifetime.page_opened(page)
+                else:
+                    self.lifetime.page_closed(page)
+            return {"ok": True, "closesWithWindow": self.lifetime is not None}
+        return None
 
 
-def _make_handler(api: Api):
+class _Lifetime:
+    """Decides when the editor is closed, and stops the server then.
+
+    Two things say so, because neither does on its own:
+
+    * every page tells the server when it opens and when it goes away
+      (``_page_open`` / ``_page_closed``, the second sent as the page is
+      unloaded).  The last page gone, and no new one within
+      :data:`CLOSE_GRACE_SECONDS` - a reload comes straight back - the editor
+      was closed.  This is what works for a tab of somebody's own browser.
+    * a window the server started itself is a process it can watch.  Once
+      every one of them has ended, the editor was closed even if a page never
+      managed to say goodbye (the browser was killed, the machine slept).
+    """
+
+    def __init__(self, stop: Callable[[], None]) -> None:
+        self._stop = stop
+        self._lock = threading.Lock()
+        self._pages: Set[str] = set()
+        self._seen_page = False
+        self._windows: List[subprocess.Popen] = []
+        self._timer: Optional[threading.Timer] = None
+        self._stopped = False
+
+    def page_opened(self, page: str) -> None:
+        with self._lock:
+            self._pages.add(page)
+            self._seen_page = True
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+
+    def page_closed(self, page: str) -> None:
+        with self._lock:
+            self._pages.discard(page)
+            if not self._pages and self._timer is None:
+                self._timer = threading.Timer(CLOSE_GRACE_SECONDS, self._check)
+                self._timer.daemon = True
+                self._timer.start()
+
+    def watch(self, process: subprocess.Popen) -> None:
+        """Keep an eye on a window this server started."""
+        with self._lock:
+            self._windows.append(process)
+        threading.Thread(target=self._wait_for, args=(process,), daemon=True).start()
+
+    def _wait_for(self, process: subprocess.Popen) -> None:
+        process.wait()
+        # the page's goodbye may still be on its way
+        time.sleep(WINDOW_GOODBYE_SECONDS)
+        with self._lock:
+            if any(window.poll() is None for window in self._windows):
+                return
+            # A page still open is in a window this server did not start - one
+            # the browser relaunched itself as, or a tab - and stopping would
+            # take it away.  The page's own goodbye decides then.
+            if self._pages:
+                return
+        get_logger().info("the editor's window was closed")
+        self._finish()
+
+    def _check(self) -> None:
+        with self._lock:
+            self._timer = None
+            if self._pages or not self._seen_page:
+                return
+        get_logger().info("the editor was closed")
+        self._finish()
+
+    def _finish(self) -> None:
+        with self._lock:
+            if self._stopped:
+                return
+            self._stopped = True
+        self._stop()
+
+    def end_windows(self) -> None:
+        """Ask every window this server started to go, once it has stopped.
+
+        A browser that kept running without its window - some do, in the
+        background - would otherwise hold its throw-away profile folder open.
+        """
+        with self._lock:
+            windows = list(self._windows)
+        for window in windows:
+            if window.poll() is None:
+                try:
+                    window.terminate()
+                    window.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+
+
+#: What :func:`probe` finds on a port.
+FREE, EDITOR, OTHER = "free", "editor", "other"
+
+
+def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
+    """Whether nothing listens on *port* - found by taking it for a moment.
+
+    Asking is no way to find out on Windows: a connection to a port nobody
+    listens on takes two seconds there to be refused.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as test:
+        if sys.platform.startswith("win"):
+            test.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            test.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+#: The name of the lock that makes one editor per Windows session.
+EDITOR_LOCK_NAME = "Local\\ParamGen-editor"
+
+
+def claim_the_editor() -> Optional[object]:
+    """Claim being THE editor of this session; ``None`` when another start has.
+
+    A port shows an editor only once it serves - seconds after it was started,
+    the first time a fresh copy runs.  A second double-click in those seconds
+    found nothing and started a second editor.  The claim is made at once, so
+    the second start knows to wait for the first and show it instead.  Held
+    until the process ends; Windows lets it go even if it crashes.
+    (Elsewhere every start may serve: nothing to claim yet.)
+    """
+    if not sys.platform.startswith("win"):
+        return True
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+    handle = kernel32.CreateMutexW(None, False, EDITOR_LOCK_NAME)
+    if not handle:
+        return True                         # cannot tell: better an editor than none
+    if ctypes.get_last_error() == 183:      # ERROR_ALREADY_EXISTS
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle(handle)
+        return None
+    return handle
+
+
+def find_running_editor(start: int = DEFAULT_PORT, host: str = "127.0.0.1") -> Optional[int]:
+    """The port an editor already serves on, or ``None``.
+
+    Looked for the way an editor picks its port: from *start* on, up to the
+    first free one - which is where a new editor would go.
+    """
+    for port in range(start, start + PORT_TRIES):
+        if port_is_free(port, host):
+            return None
+        if probe(port, host) == EDITOR:
+            return port
+    return None
+
+
+def probe(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> str:
+    """Is *port* free, this editor (any version that answers ``_hello``), or other?"""
+    if port_is_free(port, host):
+        return FREE
+    try:
+        answer = _post(host, port, HELLO, {}, timeout)
+    except ConnectionRefusedError:
+        return FREE
+    except (OSError, ValueError):
+        return OTHER
+    return EDITOR if answer.get("tool") == __tool_name__ else OTHER
+
+
+def ask_to_show(port: int, host: str = "127.0.0.1", timeout: float = 5.0) -> bool:
+    """Ask the editor on *port* to open one more window; ``False`` if it could not."""
+    try:
+        return bool(_post(host, port, SHOW, {}, timeout).get("ok"))
+    except (OSError, ValueError):
+        return False
+
+
+def _post(host: str, port: int, action: str, body: dict, timeout: float) -> dict:
+    request = urllib.request.Request(
+        f"http://{host}:{port}/api/{action}", data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            answer = json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as error:
+        # an older editor knows no "_hello": it answers 404, and is "other"
+        raise ValueError(f"HTTP {error.code}") from error
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, ConnectionRefusedError):
+            raise error.reason from error
+        raise OSError(str(error.reason)) from error
+    if not isinstance(answer, dict):
+        raise ValueError("not a JSON object")
+    return answer
+
+
+def _make_handler(api: Api, server: Optional["GuiServer"] = None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -170,16 +498,23 @@ def _make_handler(api: Api):
                 return
 
             action = self.path[len("/api/"):].strip("/")
-            handler = api.handlers().get(action)
-            if handler is None:
-                self._json(404, {"ok": False, "message": f"Unknown action '{action}'."})
-                return
-
             length = int(self.headers.get("Content-Length") or 0)
             try:
                 request = json.loads(self.rfile.read(length) or b"{}")
             except json.JSONDecodeError as error:
                 self._json(400, {"ok": False, "message": f"Bad request: {error}"})
+                return
+            if not isinstance(request, dict):
+                request = {}
+
+            own = server.answer(action, request) if server is not None else None
+            if own is not None:
+                self._json(200, own)
+                return
+
+            handler = api.handlers().get(action)
+            if handler is None:
+                self._json(404, {"ok": False, "message": f"Unknown action '{action}'."})
                 return
 
             try:

@@ -162,6 +162,32 @@ def copy_lib_into(dest: Path) -> Path:
     return dest
 
 
+#: Written by the packaging build (``paramgen/packaging/build_windows.py``)
+#: into the folder that holds ``paramgen/``: the app was handed over as a
+#: package - with its own Python, unzipped or installed - rather than run from
+#: a checkout of the repository.  Holds the version and the platform.
+BUNDLE_FILE = APP_DIR.parent / "paramgen_bundle.json"
+
+
+def is_bundled() -> bool:
+    """Whether this copy of the app is a package (see :data:`BUNDLE_FILE`)."""
+    return BUNDLE_FILE.is_file()
+
+
+def projects_home() -> Path:
+    """Where a new project goes unless the person says otherwise.
+
+    Beside the app in a checkout of the repository - where the sample projects
+    are.  In a package, the person's Documents folder: the program folder is
+    replaced by every upgrade and removed by an uninstall, which must never
+    take a project with it.
+    """
+    if not is_bundled():
+        return APP_DIR.parent
+    documents = Path.home() / "Documents"
+    return documents if documents.is_dir() else Path.home()
+
+
 #: The editor's own state: which project is open, and which were open before.
 #: It belongs to the app rather than to any project, and it is safe to delete -
 #: the next start simply has an empty recent list.

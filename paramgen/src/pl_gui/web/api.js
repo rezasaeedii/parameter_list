@@ -79,4 +79,13 @@ const api = {
   },
   updateEnum(name, changes)  { return this.call("update_enum", { name, changes }); },
   deleteEnum(name)           { return this.call("delete_enum", { name }); },
+
+  /* The page's own life, for the server (server.py, _Lifetime): it stops once
+     the last page showing the editor has gone, so closing the window closes
+     the program.  The goodbye is a beacon - the one request a page that is
+     being unloaded can still send. */
+  pageOpened(page)           { return this.call("_page_open", { page }); },
+  pageClosed(page) {
+    navigator.sendBeacon("/api/_page_closed", JSON.stringify({ page }));
+  },
 };

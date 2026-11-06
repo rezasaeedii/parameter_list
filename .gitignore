@@ -3,3 +3,6 @@
 __pycache__/
 *.py[cod]
 /paramgen/var/settings.json
+# What paramgen/packaging/build_windows.py makes: the package folder and its
+# zip, ~20 MB each. Built again from the sources whenever it is needed.
+/dist/

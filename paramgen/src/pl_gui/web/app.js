@@ -54,9 +54,27 @@ const app = {
     this.bindSeverityFilters();
     this.bindProblemRows();
     this.bindShortcuts();
+    this.bindPageLife();
     this.paintThemeLabel();
     trackTopbarHeight();
     if (await this.reload()) setStatus("Ready");
+  },
+
+  /* Closing the window closes the program now (asked for), so two things
+     happen as the page goes:
+       - the server is told, and stops once no page is left (server.py);
+       - with unsaved changes, the browser asks first.  Closing the window
+         used to drop them without a word - which was bad enough when the
+         program went on running, and worse now that it ends. */
+  bindPageLife() {
+    const page = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    api.pageOpened(page).catch(() => { /* an older server: nothing to tell */ });
+    window.addEventListener("pagehide", () => api.pageClosed(page));
+    window.addEventListener("beforeunload", (event) => {
+      if (!this.state || !this.state.dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
   },
 
   /* Every action ends up here when its request throws.  A request that failed
