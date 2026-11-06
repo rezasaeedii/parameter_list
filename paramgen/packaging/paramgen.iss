@@ -1,0 +1,96 @@
+; ===========================================================================
+;  paramgen.iss - the ParamGen setup program (Inno Setup 6).
+;
+;  build_windows.py compiles it into dist\ParamGen-Setup-<version>.exe:
+;      ISCC /DAppVersion=01.04.04 /DVersionNumbers=1.4.4.0
+;           /DSourceDir=<the package folder> /DOutputDir=<dist> paramgen.iss
+;
+;  What a person sees is the setup every Windows program has: Welcome, the
+;  folder, a desktop icon (ticked), Install, Finish with "Launch ParamGen".
+;  It installs for that user only - no administrator, nothing downloaded -
+;  into %LOCALAPPDATA%\Programs\ParamGen, adds ParamGen to the Start menu
+;  (with the two manuals) and to the desktop, and to Settings > Apps, where
+;  it is uninstalled like any other program.
+;
+;  Installing a newer version over it keeps the machine's drop-down lists
+;  (paramgen\var\choices.json is only written when there is none) and its
+;  recent projects.  Projects are never in the program folder.
+; ===========================================================================
+
+#ifndef AppVersion
+  #error Compile with /DAppVersion=..., /DVersionNumbers=..., /DSourceDir=... and /DOutputDir=...
+#endif
+
+[Setup]
+; The id Windows knows ParamGen by: never change it, or a new version would
+; install beside the old one instead of over it.
+AppId={{7C3E2A91-5B4D-4F0E-9A61-2D8C4B7E1F35}
+AppName=ParamGen
+AppVersion={#AppVersion}
+AppVerName=ParamGen {#AppVersion}
+VersionInfoVersion={#VersionNumbers}
+VersionInfoProductName=ParamGen
+VersionInfoDescription=ParamGen setup
+; for this user, no administrator: {autopf} is %LOCALAPPDATA%\Programs then
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\ParamGen
+DefaultGroupName=ParamGen
+DisableProgramGroupPage=yes
+DisableWelcomePage=no
+UsePreviousAppDir=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir={#OutputDir}
+OutputBaseFilename=ParamGen-Setup-{#AppVersion}
+SetupIconFile=paramgen.ico
+UninstallDisplayIcon={app}\ParamGen.exe
+UninstallDisplayName=ParamGen
+WizardStyle=modern
+WizardImageFile=wizard-large-100.bmp,wizard-large-200.bmp
+WizardSmallImageFile=wizard-small-100.bmp,wizard-small-200.bmp
+Compression=lzma2/max
+SolidCompression=yes
+; A running ParamGen holds its Python open: setup offers to close it.
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\paramgen\var\*"; \
+    Flags: recursesubdirs createallsubdirs ignoreversion
+; the company's drop-down lists - only when the machine has none of its own yet
+Source: "{#SourceDir}\paramgen\var\choices.json"; DestDir: "{app}\paramgen\var"; \
+    Flags: onlyifdoesntexist
+
+[Icons]
+Name: "{group}\ParamGen"; Filename: "{app}\ParamGen.exe"; \
+    Comment: "Parameter list editor and code generator"
+Name: "{group}\ParamGen user manual"; Filename: "{app}\paramgen\docs\parameter_list_user_manual_fa.pdf"
+Name: "{group}\ParamGen developer manual"; Filename: "{app}\paramgen\docs\parameter_list_developer_manual_fa.pdf"
+Name: "{autodesktop}\ParamGen"; Filename: "{app}\ParamGen.exe"; Tasks: desktopicon; \
+    Comment: "Parameter list editor and code generator"
+
+[Run]
+; Every file a start of the editor opens is opened once here, under the
+; progress bar: the antivirus scans them now.  The first start after an
+; install used to do it - 20 seconds with nothing on the screen.
+Filename: "{app}\python\pythonw.exe"; \
+    Parameters: "-I ""{app}\paramgen\bin\run_gui.py"" --prepare"; \
+    StatusMsg: "Preparing ParamGen for its first start..."; Flags: runhidden waituntilterminated
+Filename: "{app}\ParamGen.exe"; Parameters: "--prepare"; \
+    StatusMsg: "Preparing ParamGen for its first start..."; Flags: runhidden waituntilterminated
+Filename: "{app}\ParamGen.exe"; Description: "{cm:LaunchProgram,ParamGen}"; \
+    Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; what ParamGen writes while it runs: the recent projects, its log, byte code
+Type: filesandordirs; Name: "{app}\paramgen\var"
+Type: filesandordirs; Name: "{app}\paramgen\src\pl_codegen\__pycache__"
+Type: filesandordirs; Name: "{app}\paramgen\src\pl_gui\__pycache__"
+Type: filesandordirs; Name: "{app}\paramgen\bin\__pycache__"
+Type: dirifempty; Name: "{app}"

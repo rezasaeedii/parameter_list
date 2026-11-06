@@ -1,18 +1,18 @@
-"""Builds the offline Windows package of ParamGen: one zip that needs nothing.
+"""Builds the ParamGen setup program: one .exe that installs it like any program.
 
-    python paramgen/packaging/build_windows.py [--python DIR] [--out DIR]
+    python paramgen/packaging/build_windows.py [--python DIR] [--out DIR] [--zip]
 
-The zip is what is handed to somebody: they unpack it and either run
-ParamGen.exe from there, or run "Install ParamGen.exe" to install it for
-themselves (see ``src/pl_install``).  It brings its own Python, so the
-machine it goes to needs no Python, no internet connection and no
-administrator.
+``dist/ParamGen-Setup-<version>.exe`` is what is handed to somebody: they
+double-click it and go through the setup every Windows program has (see
+``paramgen.iss``), and ParamGen is on their desktop.  It brings its own
+Python, so the machine it goes to needs no Python, no internet connection and
+no administrator.  ``--zip`` also makes a zip of the same folder, which runs
+where it is unpacked, with no setup at all.
 
-What the zip holds - the same layout as this repository, plus three things::
+What gets installed - the same layout as this repository, plus three things::
 
-    ParamGen-<version>-windows-x64/
+    ParamGen/
         ParamGen.exe              starts the editor           (launcher.c)
-        Install ParamGen.exe      installs it for this user   (launcher.c)
         paramgen_bundle.json      "this is a package", version, Python
         README.txt
         python/                   a private copy of a full CPython, tkinter included
@@ -26,7 +26,8 @@ What the machine that BUILDS it needs (not the one it goes to):
 * a CPython 3.11 or newer with tkinter, to copy - by default the newest
   ``%LOCALAPPDATA%\\Python\\pythoncore-3.*-64`` (the Python install manager's),
   else the one running this;
-* MinGW-w64 ``gcc`` and ``windres`` on the PATH, for the two small programs.
+* MinGW-w64 ``gcc`` and ``windres`` on the PATH, for ParamGen.exe;
+* Inno Setup 6 (``winget install JRSoftware.InnoSetup``), for the setup.
 
 Nothing is downloaded.  ``paramgen/var`` is never copied: it is this
 machine's own state, and a fresh copy starts from ``templates/`` instead.
@@ -87,7 +88,9 @@ def main() -> int:
     parser.add_argument("--python", type=Path, default=None,
                         help="the Python installation to copy (its folder)")
     parser.add_argument("--out", type=Path, default=REPO / "dist",
-                        help="where the folder and the zip go (default: dist/ of the repo)")
+                        help="where the folder and the setup go (default: dist/ of the repo)")
+    parser.add_argument("--zip", action="store_true",
+                        help="also zip the folder: a copy that runs where it is unpacked")
     arguments = parser.parse_args()
 
     python = arguments.python or find_python()
@@ -100,6 +103,10 @@ def main() -> int:
             print(f"'{tool}' is not on the PATH. Install MinGW-w64 (winget install "
                   f"BrechtSanders.WinLibs.POSIX.UCRT) and open a new terminal.")
             return 2
+    iscc = find_inno_setup()
+    if iscc is None:
+        print("Inno Setup 6 was not found. Install it: winget install JRSoftware.InnoSetup")
+        return 2
 
     name = f"ParamGen-{__version__}-{PLATFORM}"
     out = arguments.out.resolve()
@@ -119,10 +126,13 @@ def main() -> int:
     precompile(stage)
     write_the_lists(stage)
 
-    archive = out / f"{name}.zip"
-    make_zip(stage, archive)
+    setup = make_setup(iscc, stage, out)
     print(f"  folder : {stage}  ({megabytes(folder_size(stage))})")
-    print(f"  zip    : {archive}  ({megabytes(archive.stat().st_size)})")
+    print(f"  setup  : {setup}  ({megabytes(setup.stat().st_size)})")
+    if arguments.zip:
+        archive = out / f"{name}.zip"
+        make_zip(stage, archive)
+        print(f"  zip    : {archive}  ({megabytes(archive.stat().st_size)})")
     return 0
 
 
@@ -219,22 +229,51 @@ def copy_app(stage: Path) -> None:
             shutil.copy2(source, stage / name)
 
 
+def version_numbers() -> List[str]:
+    """``01.04.04`` as the four numbers a Windows file version is: 1, 4, 4, 0."""
+    return [str(int(part)) for part in (re.findall(r"\d+", __version__) + ["0"] * 4)[:4]]
+
+
 def build_launchers(stage: Path) -> None:
-    """ParamGen.exe and "Install ParamGen.exe", from launcher.c, with the icon."""
-    numbers = (re.findall(r"\d+", __version__) + ["0"] * 4)[:4]
+    """ParamGen.exe, from launcher.c, with the icon and the version."""
     with tempfile.TemporaryDirectory() as work_folder:
         work = Path(work_folder)
         shutil.copy2(PACKAGING / "paramgen.ico", work / "paramgen.ico")
-        for exe, description, define in (
-                ("ParamGen.exe", "ParamGen - parameter list editor", []),
-                ("Install ParamGen.exe", "ParamGen setup", ["-DPARAMGEN_INSTALL"])):
-            rc = work / "resources.rc"
-            rc.write_text(_resources(exe, description, numbers), encoding="utf-8")
-            subprocess.run(["windres", str(rc), "-O", "coff", "-o", str(work / "resources.o")],
-                           check=True, cwd=work)
-            subprocess.run(["gcc", "-O2", "-s", "-static", "-municode", "-mwindows",
-                            *define, str(PACKAGING / "launcher.c"), str(work / "resources.o"),
-                            "-o", str(stage / exe)], check=True, cwd=work)
+        rc = work / "resources.rc"
+        rc.write_text(_resources("ParamGen.exe", "ParamGen - parameter list editor",
+                                 version_numbers()), encoding="utf-8")
+        subprocess.run(["windres", str(rc), "-O", "coff", "-o", str(work / "resources.o")],
+                       check=True, cwd=work)
+        subprocess.run(["gcc", "-O2", "-s", "-static", "-municode", "-mwindows",
+                        str(PACKAGING / "launcher.c"), str(work / "resources.o"),
+                        "-o", str(stage / "ParamGen.exe")], check=True, cwd=work)
+
+
+def find_inno_setup() -> Optional[Path]:
+    """ISCC.exe, Inno Setup's compiler: on the PATH, or where Inno Setup installs it."""
+    found = shutil.which("ISCC")
+    if found:
+        return Path(found)
+    places = []
+    if os.environ.get("LOCALAPPDATA"):                    # winget --scope user
+        places.append(Path(os.environ["LOCALAPPDATA"]) / "Programs")
+    for variable in ("ProgramFiles(x86)", "ProgramFiles"):
+        if os.environ.get(variable):
+            places.append(Path(os.environ[variable]))
+    for place in places:
+        candidate = place / "Inno Setup 6" / "ISCC.exe"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def make_setup(iscc: Path, stage: Path, out: Path) -> Path:
+    """dist/ParamGen-Setup-<version>.exe, from paramgen.iss and the folder *stage*."""
+    subprocess.run([str(iscc), "/Q", f"/DAppVersion={__version__}",
+                    f"/DVersionNumbers={'.'.join(version_numbers())}",
+                    f"/DSourceDir={stage}", f"/DOutputDir={out}",
+                    str(PACKAGING / "paramgen.iss")], check=True, cwd=PACKAGING)
+    return out / f"ParamGen-Setup-{__version__}.exe"
 
 
 def _resources(exe: str, description: str, numbers: List[str]) -> str:
@@ -272,42 +311,30 @@ def write_bundle_file(stage: Path, python: Path) -> None:
 
 
 def write_readme(stage: Path) -> None:
-    (stage / "README.txt").write_text(f"""ParamGen {__version__} - parameter list editor and code generator
-==================================================================
-
-Nothing has to be installed first: this folder brings its own Python, and
-ParamGen never uses the network.
-
-  Run it from here     double-click ParamGen.exe
-  Install it           double-click "Install ParamGen.exe"
-                       - for you only, no administrator needed
-                       - into %LOCALAPPDATA%\\Programs\\ParamGen
-                       - with shortcuts in the Start menu and on the desktop
-                       - remove it again in Settings > Apps
-  Command line         paramgen\\run.bat   (generate, tests, ...)
-
-Closing the editor's window closes ParamGen.
-
-The manuals are in paramgen\\docs (Persian, Word and PDF).
-The sample projects (test_smart_data, test_param_table) are examples: copy
-one to a folder of your own before you change it - a new version replaces
-this folder.
-
--------------------------------------------------------------------------
-
-ParamGen {__version__} - ویرایشگر و تولیدکننده‌ی کد لیست پارامتر
-
-لازم نیست چیزی از قبل نصب باشد؛ پایتونِ خودش همراه این پوشه است و به
-اینترنت هم نیازی ندارد.
-
-  اجرا از همین‌جا      دوبار کلیک روی ParamGen.exe
-  نصب                 دوبار کلیک روی "Install ParamGen.exe"
-                       (فقط برای همین کاربر، بدون Admin، با میانبر در منوی
-                        Start و دسکتاپ؛ حذف از Settings > Apps)
-
-با بستن پنجره‌ی ویرایشگر، برنامه بسته می‌شود.
-راهنماها در paramgen\\docs هستند.
-""", encoding="utf-8")
+    lines = [
+        f"ParamGen {__version__} - parameter list editor and code generator",
+        "",
+        "Start it from the ParamGen icon on the desktop or in the Start menu.",
+        "Closing its window closes ParamGen.",
+        "",
+        "It brings its own Python and never uses the network.",
+        "Remove it in Settings > Apps, like any other program.",
+        "",
+        "The manuals are in the Start menu, and in paramgen\\docs (Persian).",
+        "The sample projects (test_smart_data, test_param_table) are examples: copy",
+        "one to a folder of your own before you change it.",
+        "",
+        "-" * 72,
+        "",
+        f"ParamGen {__version__} - ویرایشگر و تولیدکننده‌ی کد لیست پارامتر",
+        "",
+        "از آیکون ParamGen روی دسکتاپ یا در منوی Start اجرا کنید.",
+        "با بستن پنجره‌اش برنامه بسته می‌شود.",
+        "حذف: Settings > Apps، مثل هر برنامه‌ی دیگر.",
+        "راهنماها در منوی Start و در paramgen\\docs هستند.",
+        "",
+    ]
+    (stage / "README.txt").write_text("\r\n".join(lines), encoding="utf-8")
 
 
 # -- checks and the zip ------------------------------------------------------------

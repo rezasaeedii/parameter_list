@@ -1,5 +1,5 @@
 /* ==========================================================================
-   launcher.c - ParamGen.exe and "Install ParamGen.exe".
+   launcher.c - ParamGen.exe.
 
    The whole program is Python, run by the Python the package brings along in
    its python\ folder.  This is the small Windows program in front of it, so
@@ -8,15 +8,14 @@
 
    It does one thing: start
 
-       <this folder>\python\pythonw.exe -I "<this folder>\<SCRIPT>" <its own arguments>
+       <this folder>\python\pythonw.exe -I "<this folder>\paramgen\bin\run_gui.py" <its arguments>
 
    from this folder, and end.  pythonw is the Python with no console; -I keeps
    it from reading PYTHONPATH, PYTHONHOME and the user's site-packages, so a
    Python somebody installed for other work cannot change what ParamGen runs.
 
-   One source, two programs - the build defines PARAMGEN_INSTALL for the second:
-       ParamGen.exe              paramgen\bin\run_gui.py      (the editor)
-       Install ParamGen.exe      paramgen\bin\run_install.py  (install / uninstall)
+   It is what the desktop icon and the Start menu open.  Installing is the
+   setup program's business (paramgen.iss), not this one's.
 
    Built by build_windows.py with MinGW-w64:
        gcc -O2 -municode -mwindows launcher.c resources.o -o ParamGen.exe
@@ -27,11 +26,7 @@
 #include <stdlib.h>
 #include <wchar.h>
 
-#ifdef PARAMGEN_INSTALL
-#define PARAMGEN_SCRIPT L"paramgen\\bin\\run_install.py"
-#else
 #define PARAMGEN_SCRIPT L"paramgen\\bin\\run_gui.py"
-#endif
 
 #define TITLE L"ParamGen"
 

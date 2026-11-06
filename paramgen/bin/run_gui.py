@@ -59,7 +59,13 @@ def main() -> int:
     parser.add_argument("--tab", action="store_true",
                         help="open a tab in the default browser instead of a "
                              "separate application window")
+    parser.add_argument("--prepare", action="store_true",
+                        help="load everything the editor needs, then stop - what the "
+                             "setup program runs, so the first start is not the slow one")
     arguments = parser.parse_args()
+
+    if arguments.prepare:
+        return _prepare()
 
     setup_logging()
 
@@ -132,6 +138,20 @@ def _wait_for_the_other_start(port: int) -> int:
     _tell("ParamGen is already starting, or running without answering. Wait a moment "
           "and start it again - or end pythonw.exe in the Task Manager.")
     return 3
+
+
+def _prepare() -> int:
+    """Open, once, every file a start of the editor opens - and start nothing.
+
+    The first start after an install read every one of them for the first
+    time, and the antivirus scanned each: 20 seconds with nothing on the
+    screen.  The setup program runs this while it still shows its progress,
+    where waiting is expected, so the icon opens the editor at once.
+    """
+    import pl_gui.api        # noqa: F401 - the imports are the point
+    from pl_gui import native_dialog
+    native_dialog.available()                # tkinter and Tcl, as the Open dialog loads them
+    return 0
 
 
 def _log_to_file() -> None:

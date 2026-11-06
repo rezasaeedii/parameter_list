@@ -535,7 +535,7 @@ def test_no_external_dependency(_project: Path) -> None:
     where fixing it is cheap.
     """
     standard = set(sys.stdlib_module_names)
-    ours = {"pl_codegen", "pl_gui", "pl_install", "tests", "setup_environment"}
+    ours = {"pl_codegen", "pl_gui", "tests", "setup_environment"}
 
     offenders = []
     for path in sorted(APP_DIR.rglob("*.py")):

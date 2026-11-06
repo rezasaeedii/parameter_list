@@ -1,41 +1,50 @@
-# packaging - the offline ParamGen package
+# packaging - the ParamGen setup program
 
-One zip that a person unpacks and runs. It brings its own Python, so the
-machine it goes to needs **no Python, no internet connection and no
-administrator**.
+One file, `ParamGen-Setup-<version>.exe`, that installs ParamGen the way
+every Windows program is installed - and needs **no Python, no internet
+connection and no administrator** on the machine it goes to.
 
-## What the person gets
+## What the person does
+
+Double-click `ParamGen-Setup-<version>.exe`:
+
+1. **Welcome**
+2. **Select Destination Location** - `%LOCALAPPDATA%\Programs\ParamGen` (only
+   on the first install; an upgrade goes where the last one went)
+3. **Select Additional Tasks** - "Create a desktop shortcut", ticked
+4. **Ready to Install** -> **Installing** (with "Preparing ParamGen for its
+   first start...")
+5. **Finish** - "Launch ParamGen", ticked
+
+Then ParamGen is on the desktop and in the Start menu (with both manuals),
+and in *Settings > Apps*, where it is uninstalled like any other program.
+A running ParamGen is closed first (setup asks).
+
+Installing a newer version over it keeps the machine's drop-down lists
+(`paramgen\var\choices.json` is only written when there is none) and the
+recent projects. New projects start in the person's Documents folder, never
+in the program folder (`app_home.projects_home`).
+
+## What is installed
 
 ```
-ParamGen-<version>-windows-x64.zip
-└── ParamGen-<version>-windows-x64/
-    ├── ParamGen.exe            starts the editor (no console window)
-    ├── Install ParamGen.exe    installs it for this user
-    ├── README.txt              these three lines, in English and Persian
-    ├── paramgen_bundle.json    "this is a package": version, platform, Python
-    ├── python/                 a private CPython (3.14 by default), tkinter included;
-    │                           its standard library as one zip of byte code
-    ├── paramgen/               the app as in git, its byte code compiled - without
-    │                           packaging/, and with var/choices.json = the company's
-    │                           lists (templates/choices.json), never this machine's
-    ├── smart_data/  parameter_descriptor/
-    └── test_smart_data/  test_param_table/
+%LOCALAPPDATA%\Programs\ParamGen\
+├── ParamGen.exe            what the icon opens: the editor, no console (launcher.c)
+├── paramgen_bundle.json    "this is a package": version, platform, Python
+├── README.txt
+├── python\                 a private CPython (3.14 by default), tkinter included;
+│                           its standard library as one zip of byte code
+├── paramgen\               the app as in git, its byte code compiled - without
+│                           packaging\; var\choices.json = the company's lists
+├── smart_data\  parameter_descriptor\
+├── test_smart_data\  test_param_table\
+└── unins000.exe            the uninstaller (Inno Setup's)
 ```
 
-* **Run it where it was unpacked:** double-click `ParamGen.exe`.
-* **Install it:** double-click `Install ParamGen.exe`. It goes to
-  `%LOCALAPPDATA%\Programs\ParamGen`, for this user only, with a ParamGen
-  folder in the Start menu (the program and both manuals) and a desktop
-  shortcut, and an entry under *Settings > Apps* that uninstalls it.
-  Installing a newer package over it keeps `paramgen\var` - the machine's
-  drop-down lists and the recent projects.
-* `paramgen\run.bat` works as before (Generate, Tests, ...) and uses the
-  bundled Python first (`bin\find_python.bat`).
+`paramgen\run.bat` works there as everywhere (Generate, Tests, ...) and uses
+the bundled Python first (`bin\find_python.bat`).
 
-In a package, new projects start in the person's Documents folder, never in
-the program folder, which an upgrade replaces (`app_home.projects_home`).
-
-## How the editor behaves in it
+## How the editor behaves
 
 * Closing the editor's window closes ParamGen: the server stops once its last
   window has ended, or its last page has said goodbye and no new one came
@@ -44,15 +53,15 @@ the program folder, which an upgrade replaces (`app_home.projects_home`).
 * With unsaved changes, closing the window asks first (the browser's
   "Leave site?").
 * Starting ParamGen again while it runs opens another window on the same
-  editor - it never starts a second one on the same lists, not even when the
-  second double-click comes while the first is still starting (a per-session
-  lock, `claim_the_editor`). A port held by something else is skipped
-  (8765, 8766, ...).
+  editor - never a second editor on the same lists, not even when the second
+  click comes while the first is still starting (`claim_the_editor`). A port
+  held by something else is skipped (8765, 8766, ...).
 * The window is "open" when its page connects to the editor, not when the
   browser process stays: Edge may relaunch itself (to finish an update) and
   end the process ParamGen started while the window is fine.
-* With no console, what the editor would print goes to `paramgen\var\editor.log`,
-  and a reason it could not start comes up as a message box.
+* With no console, what the editor would print goes to
+  `paramgen\var\editor.log`, and a reason it could not start comes up as a
+  message box.
 
 ## Building it
 
@@ -62,41 +71,46 @@ On a Windows machine with:
   `%LOCALAPPDATA%\Python\pythoncore-3.14-64` of the Python install manager,
   else the newest other one; `--python <folder>` names another;
 * MinGW-w64 `gcc` and `windres` on the PATH
-  (`winget install BrechtSanders.WinLibs.POSIX.UCRT`).
+  (`winget install BrechtSanders.WinLibs.POSIX.UCRT`);
+* Inno Setup 6 (`winget install JRSoftware.InnoSetup --scope user`).
 
 ```
-python paramgen\packaging\build_windows.py
+python paramgen\packaging\build_windows.py          the setup
+python paramgen\packaging\build_windows.py --zip    and a zip of the same folder,
+                                                    which runs where it is unpacked
 ```
 
-It writes `dist\ParamGen-<version>-windows-x64\` and the zip beside it
-(`dist/` is ignored by git), checks that the copy runs on its own Python
-(tkinter, the Tcl library, `run_generate.py --version`) and downloads
-nothing. About 45 MB unpacked, 27 MB zipped.
+It writes `dist\ParamGen-Setup-<version>.exe` (about 26 MB) and the folder it
+was made from (`dist/` is ignored by git), checks that the folder runs on its
+own Python (tkinter, the Tcl library, `run_generate.py --version`), and
+downloads nothing.
 
-A fresh copy's first start is the slow one - every file is opened, and
-scanned by the antivirus, for the first time - so the build keeps it short:
-the standard library goes into one zip (`zip_the_library`, the layout of
-python.org's embeddable package, with its `._pth` file) and ParamGen's own
-code is compiled ahead (`precompile`, hash-checked byte code, so an edited
-`.py` is still picked up). Measured here: about 5 s for the first start of a
-fresh copy, 1-2 s after that.
+**Why the first start is fast.** Every file a new program opens is scanned by
+the antivirus the first time - and a new, unsigned `ParamGen.exe` is looked
+at longest. Left to the first click on the icon, that was 20 seconds with
+nothing on the screen. So:
 
-Run the tests on a package the way `run.bat` does - they use the bundled
-Python, and its `._pth` file keeps a script's own folder off `sys.path`, as
-`-I` does.
+* the standard library is one zip of byte code (`zip_the_library`, the
+  layout of python.org's embeddable package, with its `._pth` file), not
+  ~1000 files;
+* ParamGen's own code is compiled ahead (`precompile`, hash-checked byte code,
+  so an edited `.py` is still picked up);
+* the setup runs `run_gui.py --prepare` and `ParamGen.exe --prepare` before
+  its Finish page: they open every file a start opens, and start nothing.
+
+Measured here: the install takes about 30 s, the first start then 2 s.
 
 | File | What it is |
 |------|------------|
 | `build_windows.py` | the build |
-| `launcher.c` | `ParamGen.exe` and `Install ParamGen.exe`: start `python\pythonw.exe -I` on `run_gui.py` / `run_install.py` |
+| `paramgen.iss` | the setup program (Inno Setup script) |
+| `launcher.c` | `ParamGen.exe`: starts `python\pythonw.exe -I paramgen\bin\run_gui.py` |
 | `paramgen.ico` | the logo as an icon, 16-256 px |
-| `../src/pl_install/` | installing, upgrading and uninstalling (standard library only: `ctypes`, `winreg`) |
-| `../bin/run_install.py` | its entry point; `--uninstall` is what Settings > Apps runs |
+| `wizard-*.bmp` | the setup's pictures, at 100 % and 200 % |
 | `../tests/run_package_test.py` | its tests, and the editor's closing behaviour |
 
 ## Linux, later
 
-The install logic and the build are Python; a Linux package needs its own
-launcher (a shell script), a `.desktop` file instead of shortcuts, and a
-relocatable Python for Linux - `run_install.py` says so on any other system
-for now.
+The build is Python; a Linux package needs its own launcher (a shell script),
+a `.desktop` file instead of the setup's shortcuts, and a relocatable Python
+for Linux.
