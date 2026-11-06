@@ -62,6 +62,10 @@ the bundled Python first (`bin\find_python.bat`).
 * With no console, what the editor would print goes to
   `paramgen\var\editor.log`, and a reason it could not start comes up as a
   message box.
+* Its windows use one browser profile of their own, `paramgen\var\browser`,
+  kept from start to start and removed by the uninstaller - nothing is left
+  in the temp folder. (A new profile per start used to be left there every
+  time.)
 
 ## Building it
 
@@ -80,10 +84,10 @@ python paramgen\packaging\build_windows.py --zip    and a zip of the same folder
                                                     which runs where it is unpacked
 ```
 
-It writes `dist\ParamGen-Setup-<version>.exe` (about 26 MB) and the folder it
-was made from (`dist/` is ignored by git), checks that the folder runs on its
-own Python (tkinter, the Tcl library, `run_generate.py --version`), and
-downloads nothing.
+It writes `dist\ParamGen-Setup-<version>.exe` (about 26 MB) and nothing else
+(`--keep-folder` keeps the folder it was made from; `dist/` is ignored by
+git), checks that the folder runs on its own Python (tkinter, the Tcl
+library, `run_generate.py --version`), and downloads nothing.
 
 **Why the first start is fast.** Every file a new program opens is scanned by
 the antivirus the first time - and a new, unsigned `ParamGen.exe` is looked

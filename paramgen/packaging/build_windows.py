@@ -91,6 +91,8 @@ def main() -> int:
                         help="where the folder and the setup go (default: dist/ of the repo)")
     parser.add_argument("--zip", action="store_true",
                         help="also zip the folder: a copy that runs where it is unpacked")
+    parser.add_argument("--keep-folder", action="store_true",
+                        help="keep the folder the setup is made from (dist/ParamGen-...)")
     arguments = parser.parse_args()
 
     python = arguments.python or find_python()
@@ -127,12 +129,17 @@ def main() -> int:
     write_the_lists(stage)
 
     setup = make_setup(iscc, stage, out)
-    print(f"  folder : {stage}  ({megabytes(folder_size(stage))})")
     print(f"  setup  : {setup}  ({megabytes(setup.stat().st_size)})")
     if arguments.zip:
         archive = out / f"{name}.zip"
         make_zip(stage, archive)
         print(f"  zip    : {archive}  ({megabytes(archive.stat().st_size)})")
+    # What is handed over is the setup; the folder it was made from is only
+    # kept when asked for - beside it, it was one more thing to wonder about.
+    if arguments.keep_folder:
+        print(f"  folder : {stage}  ({megabytes(folder_size(stage))})")
+    else:
+        shutil.rmtree(stage, ignore_errors=True)
     return 0
 
 

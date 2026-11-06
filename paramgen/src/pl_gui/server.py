@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable, List, Optional, Set
 
 from pl_codegen import __tool_name__, __version__
+from pl_codegen.app_home import VAR_DIR
 from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.logging_utils import get_logger
 
@@ -56,6 +57,10 @@ PORT_TRIES = 20
 #: Reloading a page closes it and opens it again within a second, so the wait
 #: is what tells a reload from a window that was closed.
 CLOSE_GRACE_SECONDS = 8.0
+
+#: The browser profile of the editor's windows - kept, and used by every start
+#: (see GuiServer._profile_folder).
+BROWSER_PROFILE = VAR_DIR / "browser"
 
 #: How long a window the server started may take for its page to connect.
 #: A browser's first start on a fresh profile, on a slow machine, is seconds.
@@ -174,10 +179,27 @@ class GuiServer:
         asks this server for a window instead of starting a server of its own
         on the same lists.
         """
-        profile = tempfile.TemporaryDirectory(prefix="pl_editor_",
-                                              ignore_cleanup_errors=True)
-        self._profiles.append(profile)
-        self._open(self._app_window, profile.name)
+        self._open(self._app_window, self._profile_folder())
+
+    def _profile_folder(self) -> str:
+        """The browser profile the editor's windows use: one folder, kept and reused.
+
+        Every start used to make a throw-away profile in the system's temp
+        folder and remove it at the end - while the browser still held it, so
+        it was never removed: 41 of them, 110 MB, had piled up on one machine.
+        One folder of the app's own (var/browser) is used again by every start
+        and removed with the program; the browser keeps the window's size and
+        place in it too.  Only where the app folder cannot be written to is a
+        throw-away one still used.
+        """
+        try:
+            BROWSER_PROFILE.mkdir(parents=True, exist_ok=True)
+            return str(BROWSER_PROFILE)
+        except OSError:
+            profile = tempfile.TemporaryDirectory(prefix="pl_editor_",
+                                                  ignore_cleanup_errors=True)
+            self._profiles.append(profile)
+            return profile.name
 
     def _open(self, app_window: bool, profile_directory: str) -> None:
         """Show the editor: as its own window if possible, else as a browser tab."""

@@ -104,7 +104,8 @@ def app_window_command(browser: str, url: str, profile_directory: str) -> List[s
 
     ``--app=`` gives a window with no address bar and no tab strip, so the
     editor looks like a normal desktop program instead of a web page.  The
-    throw-away profile keeps the user's own browser session untouched.
+    editor's own profile (``var/browser``, see server.GuiServer._profile_folder)
+    keeps the user's own browser session untouched.
     """
     return [
         browser,

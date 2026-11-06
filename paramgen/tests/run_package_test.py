@@ -268,6 +268,33 @@ def test_one_start_at_a_time_claims_the_editor(folder):
     return ok, f"first {bool(first)}, second {second}, after letting go {bool(third)}"
 
 
+def test_every_window_uses_one_kept_profile(folder):
+    """No browser profile is left in the temp folder: one, var/browser, serves every start."""
+    kept = (server_module.BROWSER_PROFILE, server_module.find_browser,
+            server_module.webbrowser.open)
+    server_module.BROWSER_PROFILE = folder / "var" / "browser"
+    used = []
+    server_module.find_browser = lambda: None                 # no window: say where it went
+    server_module.webbrowser.open = lambda url, *args, **kwargs: used.append(url) or True
+    temp = pathlib.Path(tempfile.gettempdir())
+    before = {path.name for path in temp.glob("pl_editor_*")}
+    try:
+        gui = server_module.GuiServer.__new__(server_module.GuiServer)
+        gui.host, gui.port, gui.lifetime = "127.0.0.1", free_port(), None
+        gui._app_window, gui._profiles = True, []
+        gui._page_seen = threading.Event()
+        first, second = gui._profile_folder(), gui._profile_folder()
+        gui.show()
+        gui.show()
+    finally:
+        (server_module.BROWSER_PROFILE, server_module.find_browser,
+         server_module.webbrowser.open) = kept
+    new = {path.name for path in temp.glob("pl_editor_*")} - before
+    ok = (first == second == str(folder / "var" / "browser") and pathlib.Path(first).is_dir()
+          and not gui._profiles and not new and len(used) == 2)
+    return ok, f"profile {first}; new temp profiles {sorted(new)}"
+
+
 def test_a_free_port_is_free(folder):
     port = free_port()
     return (server_module.port_is_free(port) and server_module.probe(port) == server_module.FREE
@@ -427,6 +454,7 @@ CASES = [
     ("a window closed at once opens no tab", test_a_window_closed_at_once_opens_no_tab),
     ("a browser that stays is watched", test_a_browser_that_stays_is_watched),
     ("one start at a time claims the editor", test_one_start_at_a_time_claims_the_editor),
+    ("every window uses one kept profile", test_every_window_uses_one_kept_profile),
     ("a free port is free", test_a_free_port_is_free),
     ("the launcher builds", test_the_launcher_builds),
     ("the launcher reports a broken package", test_the_launcher_reports_a_broken_package),
