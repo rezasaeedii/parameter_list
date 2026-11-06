@@ -340,7 +340,11 @@ def test_the_build_leaves_this_machine_out(folder):
     build = importlib.util.module_from_spec(spec)
     with contextlib.redirect_stdout(io.StringIO()):
         spec.loader.exec_module(build)
-    ok = ("var" in build.APP_LEFT_OUT and "packaging" in build.APP_LEFT_OUT
+    # Exactly these - so everything run.bat and run.sh use (bin/, src/, templates/,
+    # tests/, docs/) is in the package, as it is in git: one program, two ways
+    # to start it.
+    ok = (sorted(build.APP_LEFT_OUT) == sorted(["var", "packaging", "__pycache__", "*.pyc"])
+          and set(build.BESIDE_THE_APP) >= {"smart_data", "parameter_descriptor"}
           and "site-packages" in build.PYTHON_LEFT_OUT
           and (PACKAGING / "paramgen.ico").is_file()
           and build.BUNDLE_FILE.name == app_home.BUNDLE_FILE.name)
@@ -387,6 +391,30 @@ def test_the_setup_is_what_every_program_has(folder):
           and len(launch) == 1 and "postinstall" in launch[0])
     return ok, (f"missing {missing}" if missing
                 else "for this user, desktop icon ticked, Launch ParamGen at the end")
+
+
+def test_the_run_bat_menu_is_in_the_start_menu(folder):
+    """Every run.bat action - Editor, Generate, Tests, Check this PC - one click away."""
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    menu = [line for line in setup_script_lines()
+            if line.startswith(r'Name: "{group}\ParamGen menu (run.bat)"')]
+    ok = (len(menu) == 1 and r'Filename: "{app}\paramgen\run.bat"' in menu[0]
+          and r'WorkingDir: "{app}\paramgen"' in menu[0])
+    return ok, menu[0] if menu else "no Start menu entry for run.bat"
+
+
+def test_build_setup_bat_builds_with_what_it_needs(folder):
+    """build_setup.bat: the Python run.bat would use, gcc found, the build run, and it waits."""
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    raw = (PACKAGING / "build_setup.bat").read_bytes()
+    text = raw.decode("utf-8")
+    ok = (b"\r\n" in raw and raw.count(b"\n") == raw.count(b"\r\n")
+          and r'call "%~dp0..\bin\find_python.bat"' in text
+          and '"%PYTHON%" build_windows.py %*' in text
+          and "BrechtSanders.WinLibs" in text and "pause" in text)
+    return ok, "CRLF, find_python.bat, gcc from winget, build_windows.py, pause"
 
 
 def test_an_upgrade_keeps_the_machine_lists(folder):
@@ -460,6 +488,8 @@ CASES = [
     ("the launcher reports a broken package", test_the_launcher_reports_a_broken_package),
     ("the build leaves this machine out", test_the_build_leaves_this_machine_out),
     ("the setup is what every program has", test_the_setup_is_what_every_program_has),
+    ("the run.bat menu is in the Start menu", test_the_run_bat_menu_is_in_the_start_menu),
+    ("build_setup.bat builds with what it needs", test_build_setup_bat_builds_with_what_it_needs),
     ("an upgrade keeps the machine's lists", test_an_upgrade_keeps_the_machine_lists),
     ("the setup compiles", test_the_setup_compiles),
     ("--prepare loads and starts nothing", test_prepare_loads_and_starts_nothing),

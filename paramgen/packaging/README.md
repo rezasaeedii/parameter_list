@@ -16,8 +16,9 @@ Double-click `ParamGen-Setup-<version>.exe`:
    first start...")
 5. **Finish** - "Launch ParamGen", ticked
 
-Then ParamGen is on the desktop and in the Start menu (with both manuals),
-and in *Settings > Apps*, where it is uninstalled like any other program.
+Then ParamGen is on the desktop and in the Start menu - with both manuals and
+"ParamGen menu (run.bat)" - and in *Settings > Apps*, where it is uninstalled
+like any other program.
 A running ParamGen is closed first (setup asks).
 
 Installing a newer version over it keeps the machine's drop-down lists
@@ -41,8 +42,15 @@ in the program folder (`app_home.projects_home`).
 └── unins000.exe            the uninstaller (Inno Setup's)
 ```
 
-`paramgen\run.bat` works there as everywhere (Generate, Tests, ...) and uses
-the bundled Python first (`bin\find_python.bat`).
+`paramgen\run.bat` works there as everywhere - Editor, Generate code, Tests,
+Check this PC, and every command line form - on the bundled Python
+(`bin\find_python.bat` tries it first); the Start menu has it as "ParamGen
+menu (run.bat)". It is one program with two ways to start it: the package
+holds `paramgen/` exactly as git has it (only `var/`, `packaging/` and byte
+code are left out), so a project made with the installed ParamGen opens with
+`run.bat` / `run.sh` of the same version, and the reverse, and both generate
+the same code - given the same drop-down lists, which belong to each machine
+(`paramgen\var\choices.json`).
 
 ## How the editor behaves
 
@@ -79,10 +87,16 @@ On a Windows machine with:
 * Inno Setup 6 (`winget install JRSoftware.InnoSetup --scope user`).
 
 ```
-python paramgen\packaging\build_windows.py          the setup
+paramgen\packaging\build_setup.bat                 double-click: builds the setup,
+                                                    opens dist\ and waits
+python paramgen\packaging\build_windows.py          the same, from a terminal
 python paramgen\packaging\build_windows.py --zip    and a zip of the same folder,
                                                     which runs where it is unpacked
 ```
+
+The setup holds the code as it was when it was built: after a change, build
+it again - and raise the version first (`bin\set_version.bat`), so the new
+setup installs over the old one under a version of its own.
 
 It writes `dist\ParamGen-Setup-<version>.exe` (about 26 MB) and nothing else
 (`--keep-folder` keeps the folder it was made from; `dist/` is ignored by
@@ -106,6 +120,7 @@ Measured here: the install takes about 30 s, the first start then 2 s.
 
 | File | What it is |
 |------|------------|
+| `build_setup.bat` | the build, by double-click |
 | `build_windows.py` | the build |
 | `paramgen.iss` | the setup program (Inno Setup script) |
 | `launcher.c` | `ParamGen.exe`: starts `python\pythonw.exe -I paramgen\bin\run_gui.py` |

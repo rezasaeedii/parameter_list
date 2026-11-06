@@ -70,6 +70,11 @@ Source: "{#SourceDir}\paramgen\var\choices.json"; DestDir: "{app}\paramgen\var";
 [Icons]
 Name: "{group}\ParamGen"; Filename: "{app}\ParamGen.exe"; \
     Comment: "Parameter list editor and code generator"
+; the run.bat menu - Editor, Generate code, Tests, Check this PC - exactly as
+; a checkout of the repository has it, on the bundled Python
+Name: "{group}\ParamGen menu (run.bat)"; Filename: "{app}\paramgen\run.bat"; \
+    WorkingDir: "{app}\paramgen"; IconFilename: "{app}\ParamGen.exe"; \
+    Comment: "Editor, Generate code, Tests, Check this PC"
 Name: "{group}\ParamGen user manual"; Filename: "{app}\paramgen\docs\parameter_list_user_manual_fa.pdf"
 Name: "{group}\ParamGen developer manual"; Filename: "{app}\paramgen\docs\parameter_list_developer_manual_fa.pdf"
 Name: "{autodesktop}\ParamGen"; Filename: "{app}\ParamGen.exe"; Tasks: desktopicon; \
