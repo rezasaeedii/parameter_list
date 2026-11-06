@@ -32,7 +32,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from ...model.defines import COLUMN_PARAM_MODES
 from ...model.parameter import Parameter
 from ...model.types import CValueType
-from ..literals import escape_string
+from ..literals import define_number_literal, escape_string
 from .file_builder import FileBuilder
 
 #: The file this format produces.  Fixed: it is the name the firmware includes,
@@ -231,20 +231,21 @@ class ParamTableHeader(FileBuilder):
     def _modes(self) -> str:
         """``#define PARAM_MODE_USER (0)`` for every mode, in order.
 
-        Straight from the machine's drop-down list, numbered from zero in the
-        order it is written - which is the order the firmware's own enum uses,
-        so adding a mode in the middle renumbers the ones after it.  That is
-        why the editor's list says to add new values at the end.
+        Each with the number the Drop-down lists dialog gives it - the same
+        numbers the smart-data header writes; a mode without one takes the
+        number after the mode above it.  (Asked for: they used to be numbered
+        by their place in the list, so a number changed in the dialog never
+        reached this file.)  A negative one is written ``(-1)``.
         """
-        modes = self.model.defines.get(COLUMN_PARAM_MODES)
+        modes = self.model.defines.numbered(COLUMN_PARAM_MODES)
         if not modes:
             return ""
         # +5, so the value column lands exactly where the hand-written
         # file it replaces puts it and a diff of the two is empty here.
-        width = max(len(name) for name in modes) + 5
+        width = max(len(name) for name, _number in modes) + 5
         text = ""
-        for index, name in enumerate(modes):
-            text += f"#define {name:<{width}}({index})\n"
+        for name, number in modes:
+            text += f"#define {name:<{width}}{define_number_literal(number, '')}\n"
         return text + "\n"
 
     # -- the blocks --------------------------------------------------------

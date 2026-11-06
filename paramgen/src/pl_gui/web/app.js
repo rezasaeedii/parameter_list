@@ -27,20 +27,23 @@ const app = {
        column, and a row opens it in the editor beside it - so looking at the
        list and changing it are the same place.  The tree that used to sit next
        to it showed the same rows with less of them visible. */
-    gridView.init(document.getElementById("grid"), (path) => {
-      /* In the merged view a row belongs to one of the project's files.
-         Clicking it opens THAT list and selects the row there, so "show me
-         everything" is a way in rather than a dead end - the merged model
-         itself can never be written back to, because a node in it may have
-         come from any of six files. */
-      if (this.allLists) { this.editWhereItLives(path); return; }
+    gridView.init(document.getElementById("grid"), (path, owner) => {
+      /* In the merged view a row belongs to one of the project's sublists.
+         A row of the open one is selected as anywhere else; a row of another
+         opens THAT sublist behind the view and selects the row in it, so it
+         is edited right there and the edit goes to its own file.  (Asked for:
+         the click used to leave the merged view for the sublist.) */
+      if (this.allLists && owner && owner !== this.state.openList) {
+        this.editWhereItLives(path, owner);
+        return;
+      }
       this.selected = path;
       this.paint();
     }, (path, enabled) => this.setEnabled(path, enabled));
     /* Typing in a filter box only changes what is SHOWN, so the model is not
        touched and only the grid is redrawn. */
     gridView.onFilter = () => gridView.render(
-      this.state.tree, this.selected, this.problemPaths());
+      this.state.tree, this.selected, this.problemPaths(), this.selectedOwner(this.state));
     editorView.init(
       document.getElementById("editor"),
       document.getElementById("editor-title"),
@@ -138,7 +141,7 @@ const app = {
     const node = this.selectedNode(state);
     if (!node) this.selected = "";
 
-    gridView.render(state.tree, this.selected, this.problemPaths());
+    gridView.render(state.tree, this.selected, this.problemPaths(), this.selectedOwner(state));
     this.paintAddMenu();
 
     if (!node) { editorView.clear(!this.state.file); }
@@ -156,18 +159,19 @@ const app = {
      no longer generated (the array shrank under it) falls back to the
      declaration, instead of leaving the form pointing at nothing. */
   selectedNode(state) {
+    const tree = this.editableTree(state);
     /* A declaration inside an array of structures has no row of its own: the
        grid draws Wheels[0].Samples, Wheels[1].Samples and nothing between, and
        a text written on one of those reaches that wheel only.  So a path that
        names it - from the Problems panel - opens its first row. */
-    const first = firstRowPath(state.tree, this.selected);
+    const first = firstRowPath(tree, this.selected);
     if (first !== this.selected) this.selected = first;
 
-    const found = findNode(state.tree, this.selected);
+    const found = findNode(tree, this.selected);
     if (found || !this.selected) return found;
 
     const declaration = declarationPath(this.selected);
-    const node = findNode(state.tree, declaration);
+    const node = findNode(tree, declaration);
     if (!node) return null;
     /* No indices at all means the list is not in the build, or the parameter is
        disabled: there is nothing to check the row against, and its texts are
@@ -181,6 +185,20 @@ const app = {
       this.selected = declaration;
     }
     return node;
+  },
+
+  /* The rows the form edits: the open sublist's.  The merged view shows
+     every sublist, and one name can be a row of two of them - the selected
+     row is always one of the OPEN sublist, the one every edit is sent to. */
+  editableTree(state) {
+    const tree = (state && state.tree) || [];
+    if (!this.allLists || !state.openList) return tree;
+    return tree.filter((node) => node.ownerList === state.openList);
+  },
+
+  /* Which sublist the selected row is in - only the merged view needs it. */
+  selectedOwner(state) {
+    return this.allLists && state ? state.openList || "" : "";
   },
 
   /* Which project is open: the name in the bar, the recent list in both
@@ -288,6 +306,22 @@ ${this.formatName()}`
     return confirm(`This sublist has unsaved changes.
 
 ${question}`);
+  },
+
+  /* The merged view's way to another sublist: what is open is SAVED, not
+     lost.  That view shows every sublist and edits them where they are, so a
+     change made in it was meant to stay - but the file is not written without
+     asking either. */
+  async maySaveAndLeave(question) {
+    if (!this.state || !this.state.dirty) return true;
+    if (!confirm(`'${this.state.openList || "This sublist"}' has unsaved changes.
+
+${question}`)) return false;
+    try {
+      const saved = await api.save(null);
+      if (!saved.ok) { toast(saved.message || "Nothing was saved.", "bad"); return false; }
+      return true;
+    } catch (error) { this.failed("Saving", error); return false; }
   },
 
   async openProject(path) {
@@ -491,35 +525,38 @@ ${question}`);
     }
   },
 
-  /* Open the list a merged-view row came from, and select the row in it. */
-  async editWhereItLives(path) {
-    const node = findNode(this.state.tree, path)
-              || findNode(this.state.tree, declarationPath(path));
-    const owner = node && node.ownerList;
+  /* A merged-view row of another sublist: that sublist is opened BEHIND the
+     view and the row selected in it, so it is edited right where it is shown
+     and the edit goes to its own file.  The view stays merged.  (Asked for:
+     this used to leave the merged view for the sublist.)
+
+     Changes to the sublist that was open are saved first - the one that is
+     opened replaces it in memory - and the reader is asked before they are. */
+  async editWhereItLives(path, owner) {
     if (!owner) { toast("That row does not say which sublist it comes from.", "bad"); return; }
 
-    const module = (this.state.modules || []).find((m) => m.name + ".xml" === owner
-                                                       || m.path.endsWith(owner));
+    /* By the file's NAME, the way the row says it: matching the end of the
+       path took core.xml for motorcore.xml. */
+    const fileName = (path_) => String(path_ || "").replace(/\\/g, "/").split("/").pop();
+    const module = (this.state.modules || []).find((m) => fileName(m.path) === owner);
     if (!module) { toast(`'${owner}' is not part of this build.`, "bad"); return; }
-    if (!(await this.mayLeaveTheList("Open the sublist that owns that row, and lose them?"))) return;
+    if (!(await this.maySaveAndLeave(`Save them, and edit '${owner}'?`))) return;
     try {
       const answer = await api.open(module.path);
       if (answer && answer.ok === false) { toast(answer.message, "bad"); return; }
-      this.allLists = false;
       this.selected = path;
       await this.refresh();
-      expandTo(path);
+      expandTo(this.selected);
       this.paint();
-      gridView.reveal(path);
-      setStatus(`${owner} — ${path}`);
+      gridView.reveal(this.selected);
+      setStatus(`Every sublist — editing ${owner}: ${this.selected}`);
     } catch (error) { this.failed("Opening the sublist", error); }
   },
 
   updateButtons(node) {
-    /* The merged view cannot be written to - an entry there can come from any
-       of the files - so its buttons are off.  Clicking a row is still useful:
-       it opens the list that owns it, where everything works. */
-    const frozen = !!this.allLists;
+    /* The merged view used to switch every button off: it could not be
+       written to.  It edits the open sublist now - the one the selected row
+       is in - so the buttons work there exactly as they do on one sublist. */
     /* A field's place in its structure belongs to the structure TYPE - every
        parameter of the type has the same fields - so one field cannot be
        duplicated, moved or deleted on its own.  The buttons say so, instead of
@@ -533,7 +570,7 @@ ${question}`);
     for (const id of ["btn-duplicate", "btn-delete", "btn-up", "btn-down"]) {
       const button = document.getElementById(id);
       if (!button.dataset.title) button.dataset.title = button.title;
-      button.disabled = !node || frozen || field || element;
+      button.disabled = !node || field || element;
       button.title = element
         ? `This is one value of '${node.name}'. Duplicating, deleting and moving `
           + "belong to the parameter itself: select its own row, the one without [ ]."
@@ -541,21 +578,19 @@ ${question}`);
         ? "The fields of a structure belong to its structure type: change them in Structure types…"
         : button.dataset.title;
     }
-    /* Assigned, never only set: a button switched off by the merged view has
-       to switch back on when a single list is opened again. */
     /* A parameter lives in a parameter list.  A project with none open has
        nowhere to put one, so Add is off - and says why - instead of taking a
        parameter that Save then has nowhere to write.  Structure types live
        beside a list too, so they go off with it. */
-    const noList = !frozen && !this.state.file;
+    const noList = !this.state.file;
     const addButton = document.getElementById("btn-add-menu");
-    addButton.disabled = frozen || noList;
+    addButton.disabled = noList;
     addButton.title = noList
       ? "This project has no parameter sublist yet. Create one first with the "
         + "Parameter sublists button (\u2630)."
       : "Add a parameter or a structure";
     const saveButton = document.getElementById("btn-save");
-    saveButton.disabled = frozen || noList;
+    saveButton.disabled = noList;
     saveButton.title = noList
       ? "Nothing to save: this project has no parameter sublist yet."
       : "Save the sublist (Ctrl+S)";
@@ -569,9 +604,8 @@ ${question}`);
       enums.title = "Enumerations are kept beside a parameter sublist, and this "
                   + "project has none yet.";
     }
-    document.getElementById("btn-undo").disabled = frozen || !this.state.canUndo;
-    document.getElementById("btn-redo").disabled = frozen || !this.state.canRedo;
-    document.getElementById("editor").classList.toggle("read-only", frozen);
+    document.getElementById("btn-undo").disabled = !this.state.canUndo;
+    document.getElementById("btn-redo").disabled = !this.state.canRedo;
   },
 
   /* The two "into the selected structure" entries only mean something on a
@@ -722,6 +756,12 @@ ${item.file}
       this.select(path);
       return;
     }
+    /* The merged view stays merged: the sublist is opened behind it, as a
+       click on one of its rows does. */
+    if (this.allLists) {
+      await this.editWhereItLives(path, String(owner.path).replace(/\\/g, "/").split("/").pop());
+      return;
+    }
     if (!(await this.mayLeaveTheList(
         `Open '${owner.name}', the sublist that problem is in, and lose them?`))) return;
     try {
@@ -741,7 +781,7 @@ ${item.file}
      the "edit them on <structure>" button of a field). */
   select(path) {
     if (!path) return;
-    path = firstRowPath(this.state.tree, path);
+    path = firstRowPath(this.editableTree(this.state), path);
     this.selected = path;
     expandTo(path);
     this.paint();
@@ -1784,7 +1824,7 @@ ${item.file}
           this.allLists = true;
           this.selected = "";
           await this.refresh();
-          setStatus("Every sublist, merged — read only");
+          setStatus(`Every sublist, merged — editing ${this.state.openList || "the open sublist"}`);
           return;
         }
         this.allLists = false;

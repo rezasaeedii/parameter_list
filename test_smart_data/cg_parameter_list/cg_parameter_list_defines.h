@@ -4,8 +4,8 @@
   * @brief   Quantities, parameter indices, tag sizes, system names and parameter modes.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.03
-  * Generated at   : 2026-10-31 22:42:52 +0330
+  * Generator      : parameter_list_code_generator v01.04.04
+  * Generated at   : 2026-11-06 11:24:34 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************

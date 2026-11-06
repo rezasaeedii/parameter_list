@@ -111,7 +111,10 @@ const gridView = {
       const link = target.closest(".grid-foot a[id]");
       if (link) return `link ${link.id}`;
       const row = target.closest(".grid-row[data-path]");
-      return row ? `row ${row.dataset.select}` : "";
+      /* The sublist goes with the path: in the merged view one name can be a
+         row of two sublists, and only the sublist says which was clicked.  A
+         file name holds no line break, so one splits the two. */
+      return row ? `row ${row.dataset.owner || ""}\n${row.dataset.select}` : "";
     }, (what) => {
       const [kind, value] = [what.slice(0, what.indexOf(" ")),
                              what.slice(what.indexOf(" ") + 1)];
@@ -120,7 +123,10 @@ const gridView = {
       /* A row selects ITSELF - a value, or a row above values whose texts
          reach only what is under it; everything else on the form still
          reaches the declaration behind it. */
-      else this.onSelect(value);
+      else {
+        const cut = value.indexOf("\n");
+        this.onSelect(value.slice(cut + 1), value.slice(0, cut));
+      }
     });
   },
 
@@ -381,8 +387,13 @@ const gridView = {
     return true;
   },
 
+  //: the sublist the selected row belongs to, in the merged view - where a
+  //: name can be a row of two sublists; "" everywhere else
+  selectedOwner: "",
+
   /* -------------------------------------------------------------- render */
-  render(nodes, selectedPath, problemPaths) {
+  render(nodes, selectedPath, problemPaths, selectedOwner) {
+    this.selectedOwner = selectedOwner || "";
     /* Where the reader was looking, before the table is thrown away and
        rebuilt.  Opening a structure a hundred rows down used to jump the view
        back to the top, which loses the row the reader had just clicked - the
@@ -441,15 +452,21 @@ const gridView = {
       /* The row the form is showing.  A value path lights up that one row;
          a declaration path still lights up every row that belongs to it, which
          is how an array's ten elements say "we are this parameter". */
-      if (row.select === selectedPath
-          || (selectedPath && !selectedPath.includes("[")
-              && row.node.path === selectedPath)) classes.push("selected");
+      /* In the merged view only the open sublist's row: a row of the same
+         name in another sublist is another parameter. */
+      if ((row.select === selectedPath
+           || (selectedPath && !selectedPath.includes("[")
+               && row.node.path === selectedPath))
+          && (!this.selectedOwner || row.node.ownerList === this.selectedOwner)) {
+        classes.push("selected");
+      }
       if (!row.node.effectiveEnable) classes.push("disabled");
       if (problemPaths.has(row.node.path)) classes.push("has-error");
 
       return `<div class="${classes.join(" ")}" data-path="${escapeHtml(row.path)}"
                    data-node="${escapeHtml(row.node.path)}"
                    data-select="${escapeHtml(row.select)}"
+                   data-owner="${escapeHtml(row.node.ownerList || "")}"
                    style="grid-template-columns:${template}">` +
         columns.map((column) => {
           /* the name keeps the tree's shape, so a field is still visibly
@@ -563,7 +580,10 @@ const gridView = {
      the top. */
   reveal(path) {
     const scroller = this.element.querySelector(".grid-scroll");
-    const drawn = [...this.element.querySelectorAll(".grid-row[data-node]")];
+    /* In the merged view, the open sublist's row of that name. */
+    const drawn = [...this.element.querySelectorAll(".grid-row[data-node]")]
+      .filter((element) => !this.selectedOwner
+                           || element.dataset.owner === this.selectedOwner);
     /* By what the row SELECTS first - "Speed[3]" names one element's row - and
        by the declaration second, so a path from the Problems panel still finds
        the declaration's own row. */

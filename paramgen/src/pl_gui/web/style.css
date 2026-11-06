@@ -207,12 +207,6 @@ html, body {
    one of its elements; only a structure row looks different */
 .grid-row.value-row .grid-cell { color: var(--ink-soft); }
 
-/* the merged view is read only: the form is visible but cannot be typed into */
-.editor.read-only { position: relative; }
-.editor.read-only input, .editor.read-only select,
-.editor.read-only textarea, .editor.read-only .inline-btn {
-  pointer-events: none; opacity: .7;
-}
 .tree-row.has-error { border-left-color: var(--error); }
 .tree-row.hidden { display: none; }
 

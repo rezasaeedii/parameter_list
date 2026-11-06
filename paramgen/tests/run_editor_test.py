@@ -785,14 +785,15 @@ def test_the_first_click_is_never_lost(_project: Path) -> None:
     check("onSteadyClick(element," in init,
           "the grid's rows, twisties and links are clicked on the element every redraw keeps")
     for part in ("[data-toggle-row]", ".grid-foot a[id]", ".grid-row[data-path]",
-                 "this.onSelect(value)", "this.toggleRow(value)", "this.followLink(value)"):
+                 "this.onSelect(value.slice(cut + 1), value.slice(0, cut))",
+                 "this.toggleRow(value)", "this.followLink(value)"):
         check(part in init, f"the grid's press-and-release knows {part}")
     wire = grid_js.split("  wire(filterBoxes) {", 1)[1].split("\n  },", 1)[0]
     check('row.addEventListener("click"' not in grid_js
           and 'button.addEventListener("click"' not in wire,
           "no row or twisty waits for a 'click' of its own any more")
 
-    render = grid_js.split("  render(nodes, selectedPath, problemPaths) {", 1)[1]
+    render = grid_js.split("  render(nodes, selectedPath, problemPaths, selectedOwner) {", 1)[1]
     check("this.drawnTop === top" in render and "this.wire(false)" in render,
           "a redraw keeps the header and the filter boxes when they are what they were")
     check("again.focus()" in render.split("this.wire(true)", 1)[1].split("\n  },", 1)[0],
@@ -1382,6 +1383,53 @@ def test_the_merged_view_names_every_rows_list(work: Path) -> None:
           "every top-level row names its own list - a name in three lists included")
 
 
+def test_the_merged_view_edits_the_row_it_shows(work: Path) -> None:
+    """A row clicked in the merged view is edited there.  (Asked for.)
+
+    The view was read-only: a click opened the row's sublist and left the
+    merged view.  Now the click opens that sublist BEHIND the view, which
+    stays merged and says which sublist an edit goes to; with one name in
+    three sublists, an edit reaches only the row that was clicked.
+    """
+    document, api, _config = open_copy(work)
+    merged = api.state({"allLists": True})
+    check("readOnly" not in merged, "the merged view is not read-only any more")
+    equal(merged["openList"], "main.xml", "it says which sublist is open behind it")
+    check("editing main.xml" in merged["fileShown"], f"and the bar says so: {merged['fileShown']}")
+
+    # what a click on navigation.xml's Airspeed does: open it behind the view
+    navigation = next(path for path in document.config.inputs.model_files
+                      if path.name == "navigation.xml")
+    api.open_file({"path": str(navigation)})
+    answer = api.update({"path": "Airspeed", "changes": {"user_name": "Nav speed"}})
+    check(answer.get("ok", True), f"the edit is taken: {answer}")
+    merged = api.state({"allLists": True})
+    equal(merged["openList"], "navigation.xml", "the sublist behind the view is the clicked one")
+    equal([(node["ownerList"], node["userName"]) for node in merged["tree"]
+           if node["name"] == "Airspeed"],
+          [("main.xml", "Airspeed"), ("navigation.xml", "Nav speed"), ("power.xml", "Airspeed")],
+          "only that sublist's Airspeed changed - the merged view shows it at once")
+    document.save()
+    check('userName="Nav speed"' in navigation.read_text(encoding="utf-8"),
+          "and saving writes it into that sublist's own file")
+
+    # the page: a click carries the row's sublist; the buttons are not frozen
+    web = APP_DIR / "src" / "pl_gui" / "web"
+    grid = (web / "grid.js").read_text(encoding="utf-8")
+    app_js = (web / "app.js").read_text(encoding="utf-8")
+    check('data-owner="' in grid and "this.onSelect(value.slice(cut + 1), value.slice(0, cut))" in grid,
+          "a grid row says which sublist it is in, and a click hands that on")
+    check("row.node.ownerList === this.selectedOwner" in grid,
+          "only the open sublist's row of a name is lit up")
+    check("frozen" not in app_js and "read-only" not in app_js.split("updateButtons(node)", 1)[1][:3000],
+          "no button is switched off for the merged view")
+    handler = app_js.split("async editWhereItLives(path, owner)", 1)[1].split("\n  },", 1)[0]
+    check("this.allLists = false" not in handler and "maySaveAndLeave(" in handler,
+          "a click stays in the merged view, saving what was open after asking")
+    check("node.ownerList === state.openList" in app_js,
+          "the form edits the open sublist's row, not the first row of that name")
+
+
 def test_one_file_shape_for_both_formats(work: Path) -> None:
     """A smart-data list is saved with its Address, its userName and its size.
 
@@ -1904,12 +1952,16 @@ def test_the_grid_selects_one_value(_project: Path) -> None:
     check("(node.rowTexts || {})[rowKey(path)]" in grid_js
           and "userName: texts.userName" in grid_js and "desc: texts.description" in grid_js,
           "and shows the texts the backend worked out for that row")
-    check("firstRowPath(state.tree, this.selected)" in app_js
+    check("firstRowPath(tree, this.selected)" in app_js
+          and "const tree = this.editableTree(state);" in app_js
           and "valuesUnder(node)" in app_js,
           "a declaration with no row of its own opens its first row, and a row "
           "above values stays selected while a value under it exists")
-    check("return row ? `row ${row.dataset.select}` : \"\";" in grid_js
-          and "else this.onSelect(value);" in grid_js,
+    # the sublist goes with it: in the merged view one name can be a row of
+    # two sublists
+    check("return row ? `row ${row.dataset.owner || \"\"}\\n${row.dataset.select}` : \"\";"
+          in grid_js
+          and "this.onSelect(value.slice(cut + 1), value.slice(0, cut));" in grid_js,
           "and clicking it sends that, not the declaration")
     check('data-select="${escapeHtml(row.select)}"' in grid_js,
           "the row carries it, so reveal() and the highlight can read it")
@@ -2233,6 +2285,10 @@ def test_nothing_replaces_the_open_list_in_silence(_project: Path) -> None:
 
     'removeList' is the exception, on purpose: what it reopens something after
     is the list that has just been deleted, so there is nothing left to save.
+
+    The merged view has a helper of its own, maySaveAndLeave: a row of another
+    sublist opens that sublist behind the view, and what was open is SAVED
+    first, not lost - it asks before it does, all the same.
     """
     app_js = (APP_DIR / "src" / "pl_gui" / "web" / "app.js").read_text(encoding="utf-8")
     code = re.sub(r"/\*.*?\*/", "", app_js, flags=re.S)
@@ -2245,12 +2301,16 @@ def test_nothing_replaces_the_open_list_in_silence(_project: Path) -> None:
         name = re.match(r"(?:async )?([A-Za-z_]\w*)\s*\(", body)
         if not name or name.group(1) == "removeList":
             continue
-        if any(call in body for call in opens) and "mayLeaveTheList(" not in body:
+        if (any(call in body for call in opens) and "mayLeaveTheList(" not in body
+                and "maySaveAndLeave(" not in body):
             silent.append(name.group(1))
     equal(silent, [],
           "methods that replace the open list without asking about unsaved work")
     check("confirm(" in app_js.split("mayLeaveTheList(question)", 1)[1][:400],
           "and that one helper is the thing that asks")
+    saving = app_js.split("async maySaveAndLeave(question)", 1)[1].split("\n  },", 1)[0]
+    check(saving.index("confirm(") < saving.index("api.save("),
+          "the merged view's helper asks before it saves")
 
 
 def test_a_problem_in_another_list_can_be_reached(_project: Path) -> None:
@@ -2947,6 +3007,7 @@ CASES: List[Tuple[str, Callable[[Path], None]]] = [
     ("no list, no parameter", test_no_list_no_parameter),
     ("opening a list already in the build", test_opening_a_list_already_in_the_build),
     ("the merged view names every row's list", test_the_merged_view_names_every_rows_list),
+    ("the merged view edits the row it shows", test_the_merged_view_edits_the_row_it_shows),
     ("one file shape for both formats", test_one_file_shape_for_both_formats),
     ("the output names lists from the project root",
      test_the_output_names_lists_from_the_project_root),

@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from typing import Dict, List, Tuple
 
-from ...config import FORMAT_PARAM_TABLE
 from ...errors import DiagnosticCollector, SourceLocation
-from ...model.defines import (COLUMN_SYSTEM_NAMES, DEFINE_NUMBER_MAX, DEFINE_NUMBER_MIN,
-                              GENERATED_DEFINES, define_tag_value)
+from ...model.defines import (DEFINE_NUMBER_MAX, DEFINE_NUMBER_MIN, GENERATED_DEFINES,
+                              define_tag_value)
 from ...model.parameter_list import ParameterList
 from ...naming import is_reserved_keyword, is_valid_c_identifier
 from .rule_base import ValidationRule
@@ -89,13 +88,12 @@ class DefinesSheetRule(ValidationRule):
                              f"'{other}' or from '{column}'.")
                 everywhere.setdefault(text, column)
 
-            # A smart-data header writes both lists with their numbers; a
-            # parameter table writes its modes numbered by their place in the
-            # list, as it always has, and its system names - nsrSystemNames.h -
-            # with their numbers.
-            if (self.config.output.format != FORMAT_PARAM_TABLE
-                    or column == COLUMN_SYSTEM_NAMES):
-                self._check_numbers(model, column, location, diagnostics)
+            # Both formats write both lists with their numbers: a smart-data
+            # header, and a parameter table - its modes in nsrParamTables.h,
+            # its system names in nsrSystemNames.h.  (Asked for: the table
+            # used to number its modes by their place in the list, so a
+            # number changed in the dialog never reached it.)
+            self._check_numbers(model, column, location, diagnostics)
 
     @staticmethod
     def _check_numbers(model: ParameterList, column: str, location: SourceLocation,

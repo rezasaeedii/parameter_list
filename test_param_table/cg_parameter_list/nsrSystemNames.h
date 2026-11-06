@@ -4,8 +4,8 @@
   * @brief   The sub-systems of the Drop-down lists, as #defines.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.03
-  * Generated at   : 2026-10-31 22:42:52 +0330
+  * Generator      : parameter_list_code_generator v01.04.04
+  * Generated at   : 2026-11-06 11:24:35 +0330
   * Input file(s)  : parameter_lists/sys_nav_paramTable.xml
   *                   parameter_lists/sys_ac_power_paramTable.xml
   * Parameters     : 10 value(s)

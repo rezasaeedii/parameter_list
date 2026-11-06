@@ -341,17 +341,17 @@ def test_the_columns(work):
 
 
 def test_the_modes_come_from_the_machine(work):
-    """The #define block is the machine's PARAM MODES list, numbered from 0."""
+    """The #define block is the machine's PARAM MODES list, with its numbers."""
     document, api, root = new_project(work)
     add(api, document, "PR_A")
     document.save()
     document.generate()
 
     text = (root / "nsrParamTables.h").read_text(encoding="utf-8")
-    for index, name in enumerate(document.model.defines.get("PARAM MODES")):
+    for name, number in document.model.defines.numbered("PARAM MODES"):
         true(f"#define {name}" in text, f"{name} is defined")
         line = next(l for l in text.splitlines() if l.startswith(f"#define {name} "))
-        equal(line.split("(")[1].rstrip(")"), str(index), f"{name} is {index}")
+        equal(line.split("(", 1)[1].rstrip(")"), str(number), f"{name} is {number}")
 
 
 def a_structure_in(api, document, name="Home"):
@@ -1213,8 +1213,8 @@ def test_a_hand_written_address_is_checked(work):
 def test_none_is_the_first_mode(work):
     """PARAM_MODE_NONE is a mode of its own, first in the shipped list.  (Asked for.)
 
-    So it is ``#define PARAM_MODE_NONE (0)`` and every other mode is one
-    higher.  A parameter table still lets a parameter have any mode - only a
+    It is written with the number the list gives it - ``-1`` in the shipped
+    one.  A parameter table still lets a parameter have any mode - only a
     smart-data project fixes it.
     """
     equal(default_choices()["paramModes"][0], "PARAM_MODE_NONE", "first in the shipped list")
@@ -1235,18 +1235,21 @@ def test_none_is_the_first_mode(work):
     text = (root / "nsrParamTables.h").read_text(encoding="utf-8")
     row = next(squeeze(line) for line in text.splitlines() if line.startswith("ADD_PARAM("))
     true("PARAM_MODE_FACTORY," in row, f"the row has the mode chosen: {row}")
-    if "PARAM_MODE_NONE" in modes:
+    numbers = dict(document.model.defines.numbered("PARAM MODES"))
+    if "PARAM_MODE_NONE" in numbers:
         line = next(l for l in text.splitlines() if l.startswith("#define PARAM_MODE_NONE "))
-        equal(line.split("(")[1].rstrip(")"), str(modes.index("PARAM_MODE_NONE")),
-              "NONE is numbered by its place in the list")
+        equal(line.split("(", 1)[1].rstrip(")"), str(numbers["PARAM_MODE_NONE"]),
+              "NONE has the number the list gives it")
 
 
-def test_the_table_numbers_modes_by_their_place(work):
-    """The numbers of the Drop-down lists dialog are the smart-data header's.  (Asked for.)
+def test_the_table_numbers_modes_as_the_dialog_does(work):
+    """The numbers of the Drop-down lists dialog reach the table.  (Reported.)
 
-    A parameter table writes its #define PARAM_MODE_... block as it always has:
-    numbered by the place in the list, with no #ifndef - so a number given in
-    the dialog, even one two modes share, changes nothing here.
+    nsrParamTables.h used to number its modes by their place in the list, so a
+    number changed in the dialog never reached it.  Now it writes the dialog's
+    numbers - a mode without one takes the number after the mode above it -
+    still with no #ifndef, and two modes with one number are DEF005, as in
+    a smart-data project.
     """
     import pl_codegen.choices as choices
     real = choices.CHOICES_FILE
@@ -1254,18 +1257,22 @@ def test_the_table_numbers_modes_by_their_place(work):
     try:
         document, api, root = new_project(work)
         true(api.set_defines({"list": "paramModes", "values": [
-            "PARAM_MODE_NONE = 40", "PARAM_MODE_USER = 40",
-            "PARAM_MODE_FACTORY = 7"]})["ok"], "the list")
+            "PARAM_MODE_NONE = -1", "PARAM_MODE_USER = 9",
+            "PARAM_MODE_FACTORY"]})["ok"], "the list")
         add(api, document, "PR_A")
-        true("DEF005" not in codes(document), f"no clash in a table: {codes(document)}")
+        true("DEF005" not in codes(document), f"no clash: {codes(document)}")
         document.save()
         true(document.generate()["success"], "the build")
         text = (root / "nsrParamTables.h").read_text(encoding="utf-8")
         defines = [re.sub(r"\s+", " ", line) for line in text.splitlines()
                    if line.startswith("#define PARAM_MODE")]
-        equal(defines, ["#define PARAM_MODE_NONE (0)", "#define PARAM_MODE_USER (1)",
-                        "#define PARAM_MODE_FACTORY (2)"], "numbered by place, as before")
+        equal(defines, ["#define PARAM_MODE_NONE (-1)", "#define PARAM_MODE_USER (9)",
+                        "#define PARAM_MODE_FACTORY (10)"], "the dialog's numbers")
         true("#ifndef" not in text, "and no #ifndef")
+
+        true(api.set_defines({"list": "paramModes", "values": [
+            "PARAM_MODE_NONE = 40", "PARAM_MODE_USER = 40"]})["ok"], "two modes, one number")
+        true("DEF005" in codes(document), f"is a clash here too: {codes(document)}")
     finally:
         choices.CHOICES_FILE = real
 
@@ -1352,7 +1359,7 @@ CASES = [
     ("the address is a field of its own", test_the_address_is_a_field_of_its_own),
     ("a hand-written address is checked", test_a_hand_written_address_is_checked),
     ("NONE is the first mode", test_none_is_the_first_mode),
-    ("the table numbers modes by their place", test_the_table_numbers_modes_by_their_place),
+    ("the table numbers modes as the dialog does", test_the_table_numbers_modes_as_the_dialog_does),
     ("the system names have a file of their own",
      test_the_system_names_have_a_file_of_their_own),
 ]

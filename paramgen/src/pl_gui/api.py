@@ -224,11 +224,13 @@ class Api:
         }
 
     def _all_lists_state(self) -> Dict[str, Any]:
-        """The whole build as one read-only tree, in build order.
+        """The whole build as one tree, in build order - and editable.
 
-        Read-only on purpose: a node here can come from any of the files, and an
-        edit would have to decide which one to write back to.  Rather than guess,
-        the view says which list each entry belongs to and sends you there.
+        Every node says which sublist it came from (``ownerList``).  Clicking a
+        row opens that sublist behind the view, so an edit goes to the file the
+        row lives in while the view goes on showing every sublist - the open
+        one from memory, the others from disk.  ``openList`` says which one
+        that is.  (Asked for: a click used to leave this view for the sublist.)
         """
         document = self.document
         state = self.state({})
@@ -268,18 +270,18 @@ class Api:
             node = _node(child, child.name, {}, None,
                          log_ids=log_ids, indices=_row(indices, position))
             # Every node knows which file it came from, fields included: it is
-            # what lets a row clicked here open the list that owns it and
-            # select it there.  The merged view could never write a change
-            # back itself - a node in it may come from any of six files - but
-            # "you cannot edit this" was the wrong answer to a click.
+            # what lets a row clicked here open the sublist that owns it, so
+            # an edit of it goes to that file - and what tells two rows of
+            # the same name in two sublists apart.
             _mark_owner(node, owners[position] if position < len(owners) else "")
             tree.append(node)
 
         state["tree"] = tree
         state["allLists"] = True
-        state["readOnly"] = True
-        state["file"] = f"{len(document.config.inputs.model_files)} sublist(s), merged"
-        state["fileShown"] = state["file"]
+        state["openList"] = document.path.name if document.path else ""
+        count = len(document.config.inputs.model_files)
+        state["fileShown"] = (f"{count} sublist(s), merged — editing {state['openList']}"
+                              if state["openList"] else f"{count} sublist(s), merged")
         return state
 
     # -- the project -----------------------------------------------------------
