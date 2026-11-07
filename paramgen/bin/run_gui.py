@@ -35,7 +35,8 @@ from pl_codegen.logging_utils import get_logger, setup_logging  # noqa: E402
 import time  # noqa: E402
 
 from pl_gui.server import (DEFAULT_PORT, PORT_TRIES, GuiServer,  # noqa: E402
-                           ask_to_show, claim_the_editor, find_running_editor)
+                           ask_to_quit, ask_to_show, claim_the_editor, find_running_editor,
+                           wait_for_process)
 
 #: Where the editor writes what it would print, when it has no console to print
 #: to - started from the ParamGen shortcut, by pythonw.
@@ -62,10 +63,16 @@ def main() -> int:
     parser.add_argument("--prepare", action="store_true",
                         help="load everything the editor needs, then stop - what the "
                              "setup program runs, so the first start is not the slow one")
+    parser.add_argument("--stop", action="store_true",
+                        help="close this copy's editor if it runs - what the setup and the "
+                             "uninstaller run first.  Exit 3: it has unsaved changes, and "
+                             "was left open")
     arguments = parser.parse_args()
 
     if arguments.prepare:
         return _prepare()
+    if arguments.stop:
+        return _stop_running(arguments.port)
 
     setup_logging()
 
@@ -138,6 +145,31 @@ def _wait_for_the_other_start(port: int) -> int:
     _tell("ParamGen is already starting, or running without answering. Wait a moment "
           "and start it again - or end pythonw.exe in the Task Manager.")
     return 3
+
+
+#: What --stop answers: closed (or not running), unsaved changes, would not close.
+STOPPED, UNSAVED, STILL_RUNNING = 0, 3, 4
+
+
+def _stop_running(port: int) -> int:
+    """Close this copy's running editor, as the setup asks before it replaces it.
+
+    Files the editor runs from cannot be replaced or removed while it runs:
+    an uninstall left the program folder behind, an update could not write.
+    With unsaved changes it stays open - the setup says so - because closing
+    would throw them away.
+    """
+    running = find_running_editor(port)
+    if running is None:
+        return STOPPED
+    answer = ask_to_quit(running)
+    if answer is None:
+        return STILL_RUNNING
+    if answer.get("unsaved"):
+        print("ParamGen has unsaved changes - save them and close it.")
+        return UNSAVED
+    # the process itself, which holds the files a moment longer than its port
+    return STOPPED if wait_for_process(answer.get("pid"), 20) else STILL_RUNNING
 
 
 def _prepare() -> int:

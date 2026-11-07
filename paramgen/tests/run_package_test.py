@@ -158,6 +158,63 @@ def test_a_page_in_another_window_keeps_it_running(folder):
     return alive, f"alive after its own window ended: {alive}"
 
 
+def test_a_page_gone_without_a_goodbye_is_forgotten(folder):
+    """A page silent too long - a crashed window - no longer keeps the editor running.
+
+    A tab closed from outside never said goodbye, and the editor ran on for
+    ever, holding its files: the uninstall left the program folder behind.
+    """
+    kept = (server_module.PAGE_SILENT_SECONDS, server_module.PAGE_CHECK_SECONDS)
+    server_module.PAGE_SILENT_SECONDS, server_module.PAGE_CHECK_SECONDS = 1.0, 0.3
+    try:
+        with running_editor(close_with_window=True, grace=0.5) as (server, thread):
+            post(server.port, "_page_open", {"page": "speaks"})
+            post(server.port, "_page_open", {"page": "crashed"})
+            for _ in range(8):                   # one page keeps saying it is there
+                time.sleep(0.25)
+                post(server.port, "_page_alive", {"page": "speaks"})
+            alive_while_one_speaks = thread.is_alive()
+            post(server.port, "_page_closed", {"page": "speaks"})
+            thread.join(timeout=8)
+            stopped = not thread.is_alive()
+    finally:
+        server_module.PAGE_SILENT_SECONDS, server_module.PAGE_CHECK_SECONDS = kept
+    return (alive_while_one_speaks and stopped,
+            f"alive while a page speaks: {alive_while_one_speaks}; stopped after: {stopped}")
+
+
+def test_quit_closes_unless_unsaved(folder):
+    """What the setup and the uninstaller ask first: close - but never over unsaved changes."""
+    with running_editor(close_with_window=True) as (server, thread):
+        server._unsaved = lambda: True
+        refused = server_module.ask_to_quit(server.port)
+        time.sleep(0.5)
+        still = thread.is_alive()
+        server._unsaved = lambda: False
+        closed = server_module.ask_to_quit(server.port)
+        ended = server_module.wait_for_process(None, 1)       # nothing to wait for
+        thread.join(timeout=5)
+        stopped = not thread.is_alive()
+    ok = (refused == {"ok": False, "unsaved": True, "pid": os.getpid()} and still
+          and closed.get("ok") is True and closed.get("pid") == os.getpid()
+          and ended and stopped)
+    return ok, f"with unsaved changes: {refused}; then: {closed}; stopped: {stopped}"
+
+
+def test_stop_reports_as_the_setup_reads_it(folder):
+    """run_gui.py --stop: 0 when nothing runs; the setup's [Code] reads 3 as 'unsaved'."""
+    answer = subprocess.run([sys.executable, str(APP / "bin" / "run_gui.py"), "--stop",
+                             "-p", str(free_port())], capture_output=True, text=True, timeout=60)
+    ok = answer.returncode == 0
+    if PACKAGING.is_dir():
+        text = (PACKAGING / "paramgen.iss").read_text(encoding="utf-8")
+        ok = ok and ("UNSAVED = 3;" in text and "function PrepareToInstall" in text
+                     and "function InitializeUninstall" in text and "--stop" in text)
+    gui = (APP / "bin" / "run_gui.py").read_text(encoding="utf-8")
+    ok = ok and "STOPPED, UNSAVED, STILL_RUNNING = 0, 3, 4" in gui
+    return ok, f"nothing running: exit {answer.returncode}; the setup asks it first"
+
+
 def test_without_a_window_it_keeps_running(folder):
     """--no-browser (and every test server): no page can stop it."""
     with running_editor(close_with_window=False) as (server, thread):
@@ -371,11 +428,14 @@ def test_the_build_leaves_this_machine_out(folder):
     rc = build._resources("ParamGen.exe", "ParamGen", ["1", "4", "4", "0"])
     ok = ok and '1 ICON "paramgen.ico"' in rc and "FILEVERSION 1,4,4,0" in rc
 
-    # ...and the machine it goes to starts with the company's lists, not none
+    # ...and its drop-down lists are the developers' - the ones run.bat uses
     build.write_the_lists(folder)
     shipped = (folder / "paramgen" / "var" / "choices.json").read_bytes()
-    ok = ok and shipped == (APP / "templates" / "choices.json").read_bytes()
-    return ok, f"left out of paramgen/: {build.APP_LEFT_OUT}; lists: the company's"
+    developers = APP / "var" / "choices.json"
+    ok = (ok and build.the_lists() == (developers if developers.is_file()
+                                        else APP / "templates" / "choices.json")
+          and shipped == build.the_lists().read_bytes())
+    return ok, f"left out of paramgen/: {build.APP_LEFT_OUT}; lists: {build.the_lists()}"
 
 
 def setup_script_lines():
@@ -437,16 +497,40 @@ def test_build_setup_bat_builds_with_what_it_needs(folder):
     return ok, "CRLF, find_python.bat, gcc from winget, build_windows.py, pause"
 
 
-def test_an_upgrade_keeps_the_machine_lists(folder):
-    """var/choices.json goes in only where there is none; nothing else of var/ ever."""
+def test_an_update_brings_the_developers_lists(folder):
+    """var/choices.json is written by every install and update; nothing else of var/ ever.
+
+    The users cannot change the lists, so an update must bring the developers'
+    new ones - it used to keep whatever the machine had.  (Asked for.)
+    """
     if not PACKAGING.is_dir():
         return True, NO_PACKAGING
     sources = [line for line in setup_script_lines() if line.startswith("Source:")]
     lists = [line for line in sources if "choices.json" in line]
     everything = [line for line in sources if "choices.json" not in line]
-    ok = (len(lists) == 1 and "onlyifdoesntexist" in lists[0]
+    ok = (len(lists) == 1 and "onlyifdoesntexist" not in lists[0] and "ignoreversion" in lists[0]
           and len(everything) == 1 and r'Excludes: "\paramgen\var\*"' in everything[0])
     return ok, f"the lists: {lists[0] if lists else None}"
+
+
+def test_the_program_has_no_drop_down_lists_dialog(folder):
+    """The installed ParamGen shows the lists and cannot change them; run.bat can.  (Asked for.)"""
+    import pl_gui.workspace as workspace_module
+    from pl_gui.api import LISTS_NOT_EDITABLE, Api
+    workspace = workspace_module.Workspace(settings_file=folder / "settings.json")
+    users, developers = Api(workspace, lists_editable=False), Api(workspace)
+    refused = users.set_defines({"list": "systemNames", "values": ["SYS_X = 1"]})
+    state = users.state({})
+    web = APP / "src" / "pl_gui" / "web"
+    app_js = (web / "app.js").read_text(encoding="utf-8")
+    server_py = (APP / "src" / "pl_gui" / "server.py").read_text(encoding="utf-8")
+    ok = (refused == {"ok": False, "message": LISTS_NOT_EDITABLE}
+          and state["listsEditable"] is False and developers.state({})["listsEditable"] is True
+          and "Api(self.workspace, lists_editable=not is_bundled())" in server_py
+          and """[data-action="choices"]').hidden =""" in app_js
+          and "if (this.state.listsEditable === false) return;" in app_js
+          and "forThisCopy(item.hint)" in app_js)
+    return ok, f"the program: {refused.get('message', '')[:60]}..."
 
 
 def test_the_setup_compiles(folder):
@@ -523,6 +607,7 @@ def test_a_setup_that_differs_from_the_checkout_is_not_made(folder):
     stage = folder / "stage"
     with contextlib.redirect_stdout(io.StringIO()):
         build.copy_app(stage)
+        build.write_the_lists(stage)
     clean = None
     try:
         build.check_same_as_this_checkout(stage, say=lambda text: None)
@@ -686,6 +771,10 @@ CASES = [
     ("it stops when its windows end", test_it_stops_when_its_windows_end),
     ("a page in another window keeps it running",
      test_a_page_in_another_window_keeps_it_running),
+    ("a page gone without a goodbye is forgotten",
+     test_a_page_gone_without_a_goodbye_is_forgotten),
+    ("quit closes, unless unsaved", test_quit_closes_unless_unsaved),
+    ("--stop reports as the setup reads it", test_stop_reports_as_the_setup_reads_it),
     ("without a window it keeps running", test_without_a_window_it_keeps_running),
     ("a second start finds the first", test_a_second_start_finds_the_first),
     ("a browser that relaunches itself has opened",
@@ -703,7 +792,8 @@ CASES = [
     ("the setup is what every program has", test_the_setup_is_what_every_program_has),
     ("the run.bat menu is in the Start menu", test_the_run_bat_menu_is_in_the_start_menu),
     ("build_setup.bat builds with what it needs", test_build_setup_bat_builds_with_what_it_needs),
-    ("an upgrade keeps the machine's lists", test_an_upgrade_keeps_the_machine_lists),
+    ("an update brings the developers' lists", test_an_update_brings_the_developers_lists),
+    ("the program has no Drop-down lists dialog", test_the_program_has_no_drop_down_lists_dialog),
     ("the setup compiles", test_the_setup_compiles),
     ("a failed build says why, leaves no folder",
      test_a_failed_build_says_why_and_leaves_no_folder),

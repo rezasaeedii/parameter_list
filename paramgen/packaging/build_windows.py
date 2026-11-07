@@ -29,8 +29,9 @@ What the machine that BUILDS it needs (not the one it goes to):
 * MinGW-w64 ``gcc`` and ``windres`` on the PATH, for ParamGen.exe;
 * Inno Setup 6 (``winget install JRSoftware.InnoSetup``), for the setup.
 
-Nothing is downloaded.  ``paramgen/var`` is never copied: it is this
-machine's own state, and a fresh copy starts from ``templates/`` instead.
+Nothing is downloaded.  Of ``paramgen/var`` only the drop-down lists go in -
+the developers', the ones run.bat uses (see the_lists); the rest of it is
+this machine's own state.
 """
 
 from __future__ import annotations
@@ -131,7 +132,7 @@ def main() -> int:
                                                write_readme(stage))),
         ("checking that the copy runs on its own", lambda: smoke_test(stage, log.say)),
         ("compiling ParamGen's code", lambda: precompile(stage)),
-        ("adding the company's drop-down lists", lambda: write_the_lists(stage)),
+        ("adding the developers' drop-down lists", lambda: write_the_lists(stage)),
         ("checking it gives exactly what this checkout gives",
          lambda: check_same_as_this_checkout(stage, log.say)),
         ("making the setup (the longest step)", lambda: make_setup(iscc, stage, out, log.say)),
@@ -546,10 +547,14 @@ def check_same_as_this_checkout(stage: Path, say=print) -> None:
                 continue
             if not (copy / relative).is_file() or (copy / relative).read_bytes() != path.read_bytes():
                 different.append(str(Path(source.name) / relative))
+    # ...and the drop-down lists are the developers', the ones run.bat uses here
+    lists_copy = stage / "paramgen" / "var" / "choices.json"
+    if not lists_copy.is_file() or lists_copy.read_bytes() != the_lists().read_bytes():
+        different.append("paramgen/var/choices.json (the drop-down lists)")
     if different:
         raise RuntimeError(f"{len(different)} file(s) of the setup differ from this checkout: "
                            f"{', '.join(different[:8])}")
-    say("        the setup's files are this checkout's, byte for byte")
+    say("        the setup's files and drop-down lists are this checkout's, byte for byte")
 
     # 2 - the same results, from its own Python and from an ordinary one
     pythons = {"its own Python": stage / "python" / "python.exe",
@@ -590,17 +595,28 @@ def check_same_as_this_checkout(stage: Path, say=print) -> None:
         say(f"        {project}: {len(own)} file(s), the same from both Pythons")
 
 
-def write_the_lists(stage: Path) -> None:
-    """The company's drop-down lists, as the lists of the machine it goes to.
+def the_lists() -> Path:
+    """The drop-down lists the setup carries: the developers'.
 
-    Never this machine's own (paramgen/var is left out).  Without a file of
-    its own, a machine takes the lists of the first project it opens as its
-    lists - right for a machine that had them in its projects before, wrong
-    for a fresh one.  An install keeps the file a machine already has.
+    paramgen/var/choices.json of this checkout - the file run.bat edits and
+    git keeps - so the installed ParamGen generates what run.bat generates.
+    Its users cannot change them (the Drop-down lists dialog is not there),
+    and every update replaces them (paramgen.iss).  (Asked for.)  Only a
+    checkout without one falls back on the company's (templates/).
+    """
+    developers = APP / "var" / "choices.json"
+    return developers if developers.is_file() else APP / "templates" / "choices.json"
+
+
+def write_the_lists(stage: Path) -> None:
+    """The developers' drop-down lists (see the_lists), as the program's lists.
+
+    Nothing else of paramgen/var goes in: the recent projects and the rest
+    are this machine's.
     """
     lists = stage / "paramgen" / "var" / "choices.json"
     lists.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(APP / "templates" / "choices.json", lists)
+    shutil.copy2(the_lists(), lists)
 
 
 def precompile(stage: Path) -> None:

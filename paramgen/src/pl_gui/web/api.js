@@ -85,6 +85,9 @@ const api = {
      the program.  The goodbye is a beacon - the one request a page that is
      being unloaded can still send. */
   pageOpened(page)           { return this.call("_page_open", { page }); },
+  /* ...and every half minute that it is still there: a page that goes
+     without a goodbye - a crashed window - falls silent instead. */
+  pageAlive(page)            { return this.call("_page_alive", { page }); },
   pageClosed(page) {
     navigator.sendBeacon("/api/_page_closed", JSON.stringify({ page }));
   },

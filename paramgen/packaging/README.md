@@ -21,10 +21,22 @@ Then ParamGen is on the desktop and in the Start menu - with both manuals and
 like any other program.
 A running ParamGen is closed first (setup asks).
 
-Installing a newer version over it keeps the machine's drop-down lists
-(`paramgen\var\choices.json` is only written when there is none) and the
-recent projects. New projects start in the person's Documents folder, never
-in the program folder (`app_home.projects_home`).
+Installing a newer version over it keeps the recent projects. New projects
+start in the person's Documents folder, never in the program folder
+(`app_home.projects_home`).
+
+**The drop-down lists are the developers'.** The installed ParamGen is the
+users' program: it has no "Drop-down lists…" item in its ⚙ menu, and its
+server refuses to change them (`Api(lists_editable=False)`). Its lists are
+`paramgen\var\choices.json` of the checkout it was built from - the file
+`run.bat` edits and git keeps - and every install and update writes them
+again. So the program generates what `run.bat` generates. Messages that would
+send somebody to the dialog say "the developers set them" there instead.
+
+**A running ParamGen is closed first.** Before the setup replaces files, and
+before the uninstaller removes them, they ask a running ParamGen to close
+(`run_gui.py --stop`, the `[Code]` of `paramgen.iss`). With changes not saved
+yet it stays open, and the setup says to save and close it first.
 
 ## What is installed
 
@@ -56,8 +68,11 @@ the same code - given the same drop-down lists, which belong to each machine
 
 * Closing the editor's window closes ParamGen: the server stops once its last
   window has ended, or its last page has said goodbye and no new one came
-  within 8 seconds (a reload comes straight back). See `_Lifetime` in
-  `src/pl_gui/server.py`. Only `--no-browser` keeps it running.
+  within 8 seconds (a reload comes straight back). A page that went without
+  a goodbye - a crashed window - stops saying "still here" (every 30 s) and
+  is forgotten after 2.5 minutes, once no window of the server's own is
+  open. See `_Lifetime` in `src/pl_gui/server.py`. Only `--no-browser` keeps
+  it running.
 * With unsaved changes, closing the window asks first (the browser's
   "Leave site?").
 * Starting ParamGen again while it runs opens another window on the same

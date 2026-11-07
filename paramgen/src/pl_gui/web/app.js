@@ -14,6 +14,10 @@ const ALL_LISTS = "*?all-lists?*";
    once so the name lives in one place. */
 const APP_TITLE = document.title;
 
+/* How often an open page tells the server it is still there - server.py's
+   PAGE_PING_SECONDS. */
+const PAGE_PING_MS = 30000;
+
 const app = {
   state: null,
   selected: "",
@@ -69,6 +73,7 @@ const app = {
   bindPageLife() {
     const page = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     api.pageOpened(page).catch(() => { /* an older server: nothing to tell */ });
+    setInterval(() => api.pageAlive(page).catch(() => {}), PAGE_PING_MS);
     window.addEventListener("pagehide", () => api.pageClosed(page));
     window.addEventListener("beforeunload", (event) => {
       if (!this.state || !this.state.dirty) return;
@@ -225,6 +230,12 @@ const app = {
     const open = !!state.project;
     document.getElementById("start-version").textContent =
       state.tool && state.tool.version ? `Version ${state.tool.version}` : "";
+    /* The Drop-down lists are the developers' (run.bat): the installed
+       ParamGen - the users' - has no menu item for them at all.  (Asked for.) */
+    document.querySelector('#menu-settings [data-action="choices"]').hidden =
+      state.listsEditable === false;
+    document.getElementById("btn-settings").title = state.listsEditable === false
+      ? "Project settings, the theme, About" : "Drop-down lists and the theme";
     document.getElementById("start-screen").hidden = open;
     document.getElementById("layout").hidden = !open;
     document.querySelector(".bar-edit").hidden = !open;
@@ -504,14 +515,24 @@ ${question}`)) return false;
            data-type="${escapeHtml(item.location.structType || "")}">
         <span class="sev">${item.severity}</span>
         <span class="code">${escapeHtml(item.code)}</span>
-        <span class="msg">${escapeHtml(item.message)}
+        <span class="msg">${escapeHtml(this.forThisCopy(item.message))}
           ${where(item) ? `<span class="where">→ ${escapeHtml(where(item))}</span>` : ""}
-          ${item.hint ? `<span class="hint">${escapeHtml(item.hint)}</span>` : ""}
+          ${item.hint ? `<span class="hint">${escapeHtml(this.forThisCopy(item.hint))}</span>` : ""}
         </span>
       </div>`).join("");
 
     /* The rows are clicked through bindProblemRows(), on the list itself,
        which this redraw keeps. */
+  },
+
+  /* Where the lists cannot be changed - the installed ParamGen - a message
+     that sends the reader to "⚙ › Drop-down lists…" sends them to the
+     developers instead: that menu item is not there.  (Asked for.) */
+  forThisCopy(text) {
+    if (!text || !this.state || this.state.listsEditable !== false) return text;
+    const launcher = (this.state.tool && this.state.tool.launcher) || "";
+    return String(text).replace(/⚙ › Drop-down lists…/g,
+                                `the drop-down lists - the developers set them (${launcher})`);
   },
 
   /* Only a row that has somewhere to go is clickable: a row that looks
@@ -1177,8 +1198,12 @@ ${item.file}
       const free = ((this.state.defines && this.state.defines.systemNames) || [])
         .filter((name) => !taken.has(systemOf(name)));
       if (!free.length) {
-        showModal("Add parameter sublist",
-          `<p class="modal-note">Every sub-system already has a sublist. Add a new one
+        showModal("Add parameter sublist", this.state.listsEditable === false
+          ? `<p class="modal-note">Every sub-system already has a sublist. A new one has
+             to be added to <b>System names</b> first - by the developers, who set the
+             drop-down lists (${escapeHtml((this.state.tool && this.state.tool.launcher) || "")})
+             - and comes with the next update of ParamGen.</p>`
+          : `<p class="modal-note">Every sub-system already has a sublist. Add a new one
            to <b>System names</b> first (⚙ &rsaquo; <b>Drop-down lists…</b>).</p>`);
         return;
       }
@@ -2246,6 +2271,8 @@ ${item.file}
      of its own, so their boxes read "SYS_NAV = 16" - a line without a number
      takes the one after the line above it. */
   editLists() {
+    // the installed ParamGen has no way here (see paintProject); this is the lock
+    if (this.state.listsEditable === false) return;
     const defines = this.state.defines;
     const keys = ["paramTypes", "systemNames", "paramModes", "valueTypes"];
     const labels = {

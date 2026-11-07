@@ -12,9 +12,12 @@
 ;  (with the two manuals) and to the desktop, and to Settings > Apps, where
 ;  it is uninstalled like any other program.
 ;
-;  Installing a newer version over it keeps the machine's drop-down lists
-;  (paramgen\var\choices.json is only written when there is none) and its
-;  recent projects.  Projects are never in the program folder.
+;  Installing a newer version over it keeps the recent projects, and brings
+;  the developers' drop-down lists along: paramgen\var\choices.json is the
+;  one run.bat uses, users cannot change it (the installed ParamGen has no
+;  Drop-down lists dialog), and every install writes it again - so the
+;  program generates what run.bat generates.  Projects are never in the
+;  program folder.
 ; ===========================================================================
 
 #ifndef AppVersion
@@ -67,9 +70,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\paramgen\var\*"; \
     Flags: recursesubdirs createallsubdirs ignoreversion
-; the company's drop-down lists - only when the machine has none of its own yet
+; the developers' drop-down lists - written by every install and update
 Source: "{#SourceDir}\paramgen\var\choices.json"; DestDir: "{app}\paramgen\var"; \
-    Flags: onlyifdoesntexist
+    Flags: ignoreversion
 
 [Icons]
 Name: "{group}\ParamGen"; Filename: "{app}\ParamGen.exe"; \
@@ -103,3 +106,45 @@ Type: filesandordirs; Name: "{app}\paramgen\src\pl_codegen\__pycache__"
 Type: filesandordirs; Name: "{app}\paramgen\src\pl_gui\__pycache__"
 Type: filesandordirs; Name: "{app}\paramgen\bin\__pycache__"
 Type: dirifempty; Name: "{app}"
+
+[Code]
+// A ParamGen that is running holds the files the setup replaces and the
+// uninstaller removes: an uninstall left the program folder behind.  So it is
+// closed first - cleanly, by asking it (run_gui.py --stop).  With changes not
+// saved yet it is left open, and the person is told to save and close it:
+// closing it would throw them away.
+const
+  UNSAVED = 3;    // run_gui.py --stop: unsaved changes, left open
+
+function StopParamGen(const App: String): Integer;
+var
+  Python, Script: String;
+  Code: Integer;
+begin
+  Result := 0;
+  Python := App + '\python\python.exe';
+  Script := App + '\paramgen\bin\run_gui.py';
+  if FileExists(Python) and FileExists(Script) then
+    if Exec(Python, '-I "' + Script + '" --stop', App, SW_HIDE,
+            ewWaitUntilTerminated, Code) then
+      Result := Code;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if StopParamGen(ExpandConstant('{app}')) = UNSAVED then
+    Result := 'ParamGen is open, with changes that are not saved yet. ' +
+              'Save them, close ParamGen, and run the setup again.';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  if StopParamGen(ExpandConstant('{app}')) = UNSAVED then
+  begin
+    MsgBox('ParamGen is open, with changes that are not saved yet. ' +
+           'Save them, close ParamGen, and uninstall it again.', mbError, MB_OK);
+    Result := False;
+  end;
+end;

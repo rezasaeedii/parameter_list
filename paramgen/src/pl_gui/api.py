@@ -50,6 +50,12 @@ CHOICES = {
 }
 
 
+#: What the installed ParamGen says to a request to change the drop-down
+#: lists - its page has no way to ask, but the server holds the line too.
+LISTS_NOT_EDITABLE = (f"The drop-down lists are set by the developers ({LAUNCHER}) and come "
+                      f"with every update of ParamGen; they cannot be changed here.")
+
+
 class Api:
     """Every endpoint the front end can call.
 
@@ -59,8 +65,16 @@ class Api:
     none at all - and ``self.document`` is whatever that currently is.
     """
 
-    def __init__(self, workspace: Workspace) -> None:
+    def __init__(self, workspace: Workspace, lists_editable: bool = True) -> None:
+        """*lists_editable* False: the drop-down lists may be read, never changed.
+
+        The installed ParamGen - the users' - passes False: its lists are the
+        developers', shipped with it and replaced by every update, so that it
+        generates what run.bat generates.  Changing them belongs to run.bat,
+        the developers' way in.  (Asked for.)
+        """
         self.workspace = workspace
+        self.lists_editable = lists_editable
 
     @property
     def document(self) -> Document:
@@ -124,6 +138,7 @@ class Api:
                 "tool": _tool_info(),
                 "project": None,
                 "recent": self.workspace.recent(),
+                "listsEditable": self.lists_editable,
                 **self._dialogs(),
                 "tree": [], "diagnostics": [], "modules": [], "structTypes": [],
                 "file": "", "fileShown": "",
@@ -147,6 +162,8 @@ class Api:
             "tool": _tool_info(),
             "project": self._project_info(),
             "recent": self.workspace.recent(),
+            # the Drop-down lists dialog is there only where they may be changed
+            "listsEditable": self.lists_editable,
             **self._dialogs(),
             # In the parameter-table format the open list's file name IS its
             # sub-system, so the form shows that rather than the tag.
@@ -486,6 +503,8 @@ class Api:
         return {"ok": self.document.redo() is not None}
 
     def set_defines(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.lists_editable:
+            return {"ok": False, "message": LISTS_NOT_EDITABLE}
         column = {"paramTypes": COLUMN_TYPES, "systemNames": COLUMN_SYSTEM_NAMES,
                   "paramModes": COLUMN_PARAM_MODES, "valueTypes": COLUMN_VALUE_TYPES}
         key = str(request.get("list") or "")

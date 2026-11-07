@@ -25,10 +25,10 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Callable, List, Optional, Set
+from typing import Callable, Dict, List, Optional
 
 from pl_codegen import __tool_name__, __version__
-from pl_codegen.app_home import APP_DIR, VAR_DIR
+from pl_codegen.app_home import APP_DIR, VAR_DIR, is_bundled
 from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.logging_utils import get_logger
 
@@ -77,12 +77,22 @@ WINDOW_RELAUNCH_SECONDS = 8.0
 #: window's page to say goodbye before it counts what is still open.
 WINDOW_GOODBYE_SECONDS = 1.0
 
+#: How often an open page says it is still there (app.js uses the same), how
+#: long a page may be silent before it counts as gone, and how often that is
+#: looked at.  A tab in the background may be held to one timer a minute, so
+#: "gone" waits for two and a half.
+PAGE_PING_SECONDS = 30.0
+PAGE_SILENT_SECONDS = 150.0
+PAGE_CHECK_SECONDS = 30.0
+
 #: The actions the server answers itself, before the Api sees the request.
 #: The leading underscore keeps them apart from every Api action.
 HELLO = "_hello"
 SHOW = "_show"
 PAGE_OPEN = "_page_open"
+PAGE_ALIVE = "_page_alive"
 PAGE_CLOSED = "_page_closed"
+QUIT = "_quit"
 
 
 class _ExclusiveServer(ThreadingHTTPServer):
@@ -115,7 +125,9 @@ class GuiServer:
         self.workspace = Workspace()
         if project is not None:
             self.workspace.open(project)
-        self.api = Api(self.workspace)
+        # The installed ParamGen (a package) shows the developers' drop-down
+        # lists and does not let them be changed; run.bat in a checkout does.
+        self.api = Api(self.workspace, lists_editable=not is_bundled())
         self._httpd: Optional[ThreadingHTTPServer] = None
         self.lifetime: Optional[_Lifetime] = None
         self._app_window = True
@@ -286,21 +298,35 @@ class GuiServer:
         if action == HELLO:
             return {"ok": True, "tool": __tool_name__, "version": __version__,
                     "app": _app_key(getattr(self, "app_dir", APP_DIR)),
+                    "pid": os.getpid(),
                     "closesWithWindow": self.lifetime is not None}
         if action == SHOW:
             threading.Thread(target=self.show, daemon=True).start()
             return {"ok": True}
-        if action in (PAGE_OPEN, PAGE_CLOSED):
+        if action in (PAGE_OPEN, PAGE_ALIVE, PAGE_CLOSED):
             page = str(request.get("page") or "")
             if action == PAGE_OPEN:
                 self._page_seen.set()
             if self.lifetime is not None and page:
-                if action == PAGE_OPEN:
-                    self.lifetime.page_opened(page)
-                else:
-                    self.lifetime.page_closed(page)
+                {PAGE_OPEN: self.lifetime.page_opened, PAGE_ALIVE: self.lifetime.page_alive,
+                 PAGE_CLOSED: self.lifetime.page_closed}[action](page)
             return {"ok": True, "closesWithWindow": self.lifetime is not None}
+        if action == QUIT:
+            # What the setup and the uninstaller ask, before they replace or
+            # remove the files this editor runs from: close - unless that
+            # would throw unsaved changes away; then the person is told.
+            if self._unsaved():
+                return {"ok": False, "unsaved": True}
+            get_logger().info("asked to close (setup or uninstall)")
+            self.stop()
+            return {"ok": True}
         return None
+
+    def _unsaved(self) -> bool:
+        """Whether the open sublist has changes not saved yet."""
+        workspace = getattr(self, "workspace", None)
+        return bool(workspace is not None and workspace.is_open
+                    and workspace.require().dirty)
 
 
 class _Lifetime:
@@ -321,27 +347,57 @@ class _Lifetime:
     def __init__(self, stop: Callable[[], None]) -> None:
         self._stop = stop
         self._lock = threading.Lock()
-        self._pages: Set[str] = set()
+        #: page -> when it was last heard from (time.monotonic)
+        self._pages: Dict[str, float] = {}
         self._seen_page = False
         self._windows: List[subprocess.Popen] = []
         self._timer: Optional[threading.Timer] = None
         self._stopped = False
+        threading.Thread(target=self._forget_silent_pages, daemon=True).start()
 
     def page_opened(self, page: str) -> None:
         with self._lock:
-            self._pages.add(page)
+            self._pages[page] = time.monotonic()
             self._seen_page = True
             if self._timer is not None:
                 self._timer.cancel()
                 self._timer = None
 
+    def page_alive(self, page: str) -> None:
+        """A page that is still open says so, every PAGE_PING_SECONDS."""
+        with self._lock:
+            if page in self._pages:
+                self._pages[page] = time.monotonic()
+                return
+        self.page_opened(page)          # one the server had given up on comes back
+
     def page_closed(self, page: str) -> None:
         with self._lock:
-            self._pages.discard(page)
+            self._pages.pop(page, None)
             if not self._pages and self._timer is None:
                 self._timer = threading.Timer(CLOSE_GRACE_SECONDS, self._check)
                 self._timer.daemon = True
                 self._timer.start()
+
+    def _forget_silent_pages(self) -> None:
+        """A page not heard from for PAGE_SILENT_SECONDS has gone without a goodbye.
+
+        A window that crashed, a tab closed from outside, a browser killed: the
+        goodbye never came, and the editor ran on for ever - holding its files,
+        so an uninstall left its folder behind.  While a window this server
+        started is open, nothing is forgotten: that window is the editor.
+        """
+        while not self._stopped:
+            time.sleep(PAGE_CHECK_SECONDS)
+            with self._lock:
+                if any(window.poll() is None for window in self._windows):
+                    continue
+                now = time.monotonic()
+                silent = [page for page, heard in self._pages.items()
+                          if now - heard > PAGE_SILENT_SECONDS]
+            for page in silent:
+                get_logger().info("a page went without a goodbye")
+                self.page_closed(page)
 
     def watch(self, process: subprocess.Popen) -> None:
         """Keep an eye on a window this server started."""
@@ -493,6 +549,39 @@ def ask_to_show(port: int, host: str = "127.0.0.1", timeout: float = 5.0) -> boo
         return bool(_post(host, port, SHOW, {}, timeout).get("ok"))
     except (OSError, ValueError):
         return False
+
+
+def ask_to_quit(port: int, host: str = "127.0.0.1", timeout: float = 5.0) -> Optional[dict]:
+    """Ask the editor on *port* to close; its answer, or ``None`` when it did not answer.
+
+    The answer carries the editor's process id (from ``_hello``), so whoever
+    asked can wait for the process itself - it holds its files a moment longer
+    than its port.
+    """
+    try:
+        pid = _post(host, port, HELLO, {}, timeout).get("pid")
+        answer = _post(host, port, QUIT, {}, timeout)
+    except (OSError, ValueError):
+        return None
+    answer["pid"] = pid
+    return answer
+
+
+def wait_for_process(pid: Optional[int], timeout: float) -> bool:
+    """Wait until process *pid* has ended; ``True`` when it has (or cannot be found)."""
+    if not pid or not sys.platform.startswith("win"):
+        return True
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x00100000, False, int(pid))      # SYNCHRONIZE
+    if not handle:
+        return True                                                   # already gone
+    try:
+        return kernel32.WaitForSingleObject(ctypes.c_void_p(handle),
+                                            int(timeout * 1000)) == 0  # WAIT_OBJECT_0
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
 
 
 def _post(host: str, port: int, action: str, body: dict, timeout: float) -> dict:
