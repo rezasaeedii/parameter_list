@@ -51,12 +51,18 @@ def to_macro_case(name: str) -> str:
     """
     # 'Wheels[2].Speed' -> 'WHEELS_2_SPEED': an array element of a structure is
     # written the way C writes it, and the macro keeps the index as a word.
-    text = (name.strip().replace("-", "_").replace(" ", "_").replace(".", "_")
-                .replace("[", "_").replace("]", ""))
-    text = _BOUNDARY_ACRONYM.sub("_", text)
-    text = _BOUNDARY_LOWER_UPPER.sub("_", text)
-    text = re.sub(r"_+", "_", text)
-    return text.upper().strip("_")
+    words = []
+    for word in re.split(r"[_ .\[\]\-]+", name.strip()):
+        if not word:
+            continue
+        # An uppercase identifier is already a macro word (REZA34SAEEDI).
+        # Apply camel-case boundaries to each mixed-case member independently,
+        # including a capital after a number in reza23Po.
+        if not word.isupper():
+            word = _BOUNDARY_ACRONYM.sub("_", word)
+            word = _BOUNDARY_LOWER_UPPER.sub("_", word)
+        words.append(word.upper())
+    return "_".join(words)
 
 
 def index_macro(name: str, prefix: str = "") -> str:

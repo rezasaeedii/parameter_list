@@ -476,8 +476,8 @@ int main(void) {
     mode = 3U;                                  /* between STABILIZE (1) and HOLD (5) */
     failed += check(fSmartData_U8_Write(&Cg_SmartData_FlightMode, &mode)
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3, in the range but no value");
-    failed += check(fParameterList_U8_WriteByIndex(FLIGHT_MODE, &mode)
-                    == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3 by index");
+    failed += check(fParameterList_U8_Write(FLIGHT_MODE, mode)
+                    == ePARAMETER_DESCRIPTOR_ERROR_WRITE, "3 by index");
     failed += check(fSmartData_U8_SetDefaultValue(&Cg_SmartData_FlightMode, &mode)
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "3 as a default");
     mode = 9U;
@@ -485,6 +485,13 @@ int main(void) {
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "9, past the last value");
     failed += check(fSmartData_U8_Read(&Cg_SmartData_FlightMode, &mode) == eSMART_DATA_OK
                     && mode == FLIGHT_MODE_LAND, "the value stays FLIGHT_MODE_LAND");
+    failed += check(fParameterList_U8_Rst(FLIGHT_MODE) == ePARAMETER_DESCRIPTOR_OK
+                    && fParameterList_U8_Read(FLIGHT_MODE, &mode) == ePARAMETER_DESCRIPTOR_OK
+                    && mode == FLIGHT_MODE_HOLD, "reset restores the enum default");
+    mode = 3U;
+    failed += check(fParameterList_U8_Write(FLIGHT_MODE, mode) == ePARAMETER_DESCRIPTOR_ERROR_WRITE
+                    && fSmartData_U8_Write(&Cg_SmartData_FlightMode, &mode)
+                       == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "reset preserves the validator");
     failed += check(IS_VALID_eFlightMode(5) && !IS_VALID_eFlightMode(2) && IS_VALID_eLight(-1)
                     && !IS_VALID_eLight(0), "IS_VALID checks every value");
 

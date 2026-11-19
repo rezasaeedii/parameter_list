@@ -91,8 +91,8 @@ class Pipeline:
         if len(paths) > 1:
             self._logger.info("  merged %d sublist(s) into one parameter list",
                               len(paths))
-        # What the format decides for every parameter - in a smart-data project
-        # the access mode - replaces what the lists say, here in memory only.
+        # Older lists may omit the access mode. Supply its default on the
+        # merged model so validation and C output see the same value.
         return apply_fixed_tags(merged, self._config)
 
     def generate(self, model: ParameterList, diagnostics: DiagnosticCollector,

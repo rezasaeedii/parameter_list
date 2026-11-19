@@ -218,6 +218,7 @@ const sParameterDescriptor *fParameterList_GetByIndex(uint16_t index);
 * │                                BOOLEAN                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_B8_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_B8_Read(uint16_t index, bool_t * pOutValue);
 eParameterDescriptorStatus fParameterList_B8_ReadAndGetTimestampUs(uint16_t index, bool_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_B8_ReadIfChanged(uint16_t index, bool_t * pReferenceValue, bool_t * pOutValue);
@@ -241,6 +242,7 @@ eParameterDescriptorStatus fParameterList_B8_GetTimestamp(uint16_t index, uint64
 * │                                UINT8_T                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_U8_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_U8_Read(uint16_t index, uint8_t * pOutValue);
 eParameterDescriptorStatus fParameterList_U8_ReadAndGetTimestampUs(uint16_t index, uint8_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_U8_ReadIfChanged(uint16_t index, uint8_t * pReferenceValue, uint8_t * pOutValue);
@@ -264,6 +266,7 @@ eParameterDescriptorStatus fParameterList_U8_GetTimestamp(uint16_t index, uint64
 * │                                 INT8_T                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_I8_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_I8_Read(uint16_t index, int8_t * pOutValue);
 eParameterDescriptorStatus fParameterList_I8_ReadAndGetTimestampUs(uint16_t index, int8_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_I8_ReadIfChanged(uint16_t index, int8_t * pReferenceValue, int8_t * pOutValue);
@@ -287,6 +290,7 @@ eParameterDescriptorStatus fParameterList_I8_GetTimestamp(uint16_t index, uint64
 * │                                UINT16_T                                  │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_U16_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_U16_Read(uint16_t index, uint16_t * pOutValue);
 eParameterDescriptorStatus fParameterList_U16_ReadAndGetTimestampUs(uint16_t index, uint16_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_U16_ReadIfChanged(uint16_t index, uint16_t * pReferenceValue, uint16_t * pOutValue);
@@ -310,6 +314,7 @@ eParameterDescriptorStatus fParameterList_U16_GetTimestamp(uint16_t index, uint6
 * │                                INT16_T                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_I16_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_I16_Read(uint16_t index, int16_t * pOutValue);
 eParameterDescriptorStatus fParameterList_I16_ReadAndGetTimestampUs(uint16_t index, int16_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_I16_ReadIfChanged(uint16_t index, int16_t * pReferenceValue, int16_t * pOutValue);
@@ -333,6 +338,7 @@ eParameterDescriptorStatus fParameterList_I16_GetTimestamp(uint16_t index, uint6
 * │                                UINT32_T                                  │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_U32_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_U32_Read(uint16_t index, uint32_t * pOutValue);
 eParameterDescriptorStatus fParameterList_U32_ReadAndGetTimestampUs(uint16_t index, uint32_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_U32_ReadIfChanged(uint16_t index, uint32_t * pReferenceValue, uint32_t * pOutValue);
@@ -356,6 +362,7 @@ eParameterDescriptorStatus fParameterList_U32_GetTimestamp(uint16_t index, uint6
 * │                                INT32_T                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_I32_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_I32_Read(uint16_t index, int32_t * pOutValue);
 eParameterDescriptorStatus fParameterList_I32_ReadAndGetTimestampUs(uint16_t index, int32_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_I32_ReadIfChanged(uint16_t index, int32_t * pReferenceValue, int32_t * pOutValue);
@@ -379,6 +386,7 @@ eParameterDescriptorStatus fParameterList_I32_GetTimestamp(uint16_t index, uint6
 * │                                UINT64_T                                  │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_U64_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_U64_Read(uint16_t index, uint64_t * pOutValue);
 eParameterDescriptorStatus fParameterList_U64_ReadAndGetTimestampUs(uint16_t index, uint64_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_U64_ReadIfChanged(uint16_t index, uint64_t * pReferenceValue, uint64_t * pOutValue);
@@ -402,6 +410,7 @@ eParameterDescriptorStatus fParameterList_U64_GetTimestamp(uint16_t index, uint6
 * │                                INT64_T                                   │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_I64_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_I64_Read(uint16_t index, int64_t * pOutValue);
 eParameterDescriptorStatus fParameterList_I64_ReadAndGetTimestampUs(uint16_t index, int64_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_I64_ReadIfChanged(uint16_t index, int64_t * pReferenceValue, int64_t * pOutValue);
@@ -425,6 +434,7 @@ eParameterDescriptorStatus fParameterList_I64_GetTimestamp(uint16_t index, uint6
 * │                               FLOAT32_T                                  │
 * └──────────────────────────────────────────────────────────────────────────┘
 */
+eParameterDescriptorStatus fParameterList_F32_Rst(uint16_t index);
 eParameterDescriptorStatus fParameterList_F32_Read(uint16_t index, float32_t * pOutValue);
 eParameterDescriptorStatus fParameterList_F32_ReadAndGetTimestampUs(uint16_t index, float32_t * pOutValue,  uint64_t *pOutTimestampUs);
 eParameterDescriptorStatus fParameterList_F32_ReadIfChanged(uint16_t index, float32_t * pReferenceValue, float32_t * pOutValue);

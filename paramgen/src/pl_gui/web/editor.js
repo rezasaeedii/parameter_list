@@ -550,16 +550,13 @@ const editorView = {
       const value = node.tags[spec.id];
       let label = `${spec.label}${spec.mandatory ? ' <span class="req">*</span>' : ""}`;
 
-      /* A tag the project's format writes the same into every parameter -
-         the access mode, PARAM_MODE_NONE, in a smart-data project.  Shown
-         read-only and never sent: the sublist keeps its own value, because a
-         parameter-table project building the same list uses it. */
+      /* The mode belongs to the sublist. Display its effective value and
+         leave it out of the edit payload in a smart-data project. */
       if (Object.prototype.hasOwnProperty.call(fixed, spec.id)) {
         html += `<div class="field">
           <label title="${escapeHtml(spec.description)}">${spec.label}</label>
-          <div class="read-only-value mono">${escapeHtml(String(fixed[spec.id]))}</div>
-          <span class="hint">A smart-data project gives every parameter this
-            value.</span>
+          <div class="read-only-value mono">${escapeHtml(String(value))}</div>
+          <span class="hint">Read-only in a smart-data project.</span>
         </div>`;
         continue;
       }
@@ -823,6 +820,7 @@ const editorView = {
       tags[id] = input.type === "number" ? parseInt(raw, 10) : raw;
     }
 
+    for (const id of Object.keys(this.state.fixedTags || {})) delete tags[id];
     changes.tags = tags;
     return changes;
   },

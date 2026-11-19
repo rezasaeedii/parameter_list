@@ -99,11 +99,9 @@ class TagEnumValueRule(ValidationRule):
             if spec.kind is not TagKind.ENUM or not spec.defines_column:
                 continue
             allowed = model.defines.get(spec.defines_column)
-            # A value the FORMAT writes into every parameter is one missing
-            # entry in the drop-down list, not one mistake per parameter: it is
-            # said once, on the first, with where to add it.
-            forced = fixed.get(spec.tag_id)
-            forced_reported = False
+            # Report a missing creation default once, even on a large new list.
+            default = fixed.get(spec.tag_id)
+            default_reported = False
             for parameter in declared_values(model):
                 value = parameter.tags.get(spec.tag_id)
                 if value is None:
@@ -117,18 +115,17 @@ class TagEnumValueRule(ValidationRule):
                         hint=f"The value is written into the generated code as it "
                              f"stands, so pick one of the names in the "
                              f"'{spec.defines_column}' list.")
-                elif allowed and text not in allowed and text == forced:
-                    if forced_reported:
+                elif allowed and text not in allowed and text == default:
+                    if default_reported:
                         continue
-                    forced_reported = True
+                    default_reported = True
                     diagnostics.error(
                         "TAG003",
                         f"Tag '{spec.tag_id}' value '{text}' is not listed in the "
                         f"'{spec.defines_column}' list.",
                         parameter.source,
-                        hint=f"This project generates smart data, which writes "
-                             f"{text} into the '{spec.label}' of every parameter, so "
-                             f"the list has to have it: add {text} to 'Parameter "
+                        hint=f"New smart-data parameters use {text} by default. "
+                             f"Add {text} to 'Parameter "
                              f"modes' (⚙ › Drop-down lists…). Allowed now: "
                              f"{', '.join(allowed)}.")
                 elif allowed and text not in allowed:

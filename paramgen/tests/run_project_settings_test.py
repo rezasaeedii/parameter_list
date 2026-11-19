@@ -139,7 +139,7 @@ def test_it_shows_the_file(work):
     api, path = project(work)
     answer = api.project_settings({})
     true(answer["ok"], f"read: {answer}")
-    equal(answer["file"], str(path), "the project file it read")
+    true(path.samefile(answer["file"]), "the project file it read")
     equal(set(answer["values"]), {setting.key for setting in SETTINGS}, "every setting")
     data = load_jsonc(path)
     for setting in SETTINGS:

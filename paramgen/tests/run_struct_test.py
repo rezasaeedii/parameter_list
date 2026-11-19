@@ -403,7 +403,7 @@ def test_a_list_from_elsewhere_is_copied_in(work):
     second, _api2, second_root = new_project(work, "second")
     brought = second.add_existing_list(str(first_root / "parameter_lists" / "list.xml"))
 
-    true(str(brought).startswith(str(second_root)),
+    true(brought.parent.samefile(second_root / "parameter_lists"),
          f"the list was not copied into the project: {brought}")
     true(types_file_for(brought).is_file(), "its structures did not come with it")
     entries = [str(item) for item in second.config.inputs.model_files]

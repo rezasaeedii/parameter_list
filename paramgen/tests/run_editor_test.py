@@ -2643,20 +2643,16 @@ def test_a_copy_is_named_like_a_copy(work: Path) -> None:
           "every copy has a valid name of its own")
 
 
-def test_a_smart_data_project_has_no_param_mode(work: Path) -> None:
-    """In a smart-data project the access mode is PARAM_MODE_NONE and cannot be changed.  (Asked for.)
-
-    The form shows it read-only and the generated code writes it for every
-    parameter - but the sublist keeps what it says, because a parameter-table
-    project building the same list writes the mode into ADD_PARAM.
-    """
+def test_smart_data_preserves_read_only_modes(work: Path) -> None:
+    """Edit an existing row, create a new one and build a shared sublist."""
     document, api, _config = open_copy(work)
     _empty_the_other_lists(document)
     state = api.state({})
     equal(state["fixedTags"], {"ParamMode": "PARAM_MODE_NONE"},
           "the page is told which tag is fixed")
     node = next(item for item in state["tree"] if item["name"] == "Airspeed")
-    equal(node["tags"]["ParamMode"], "PARAM_MODE_NONE", "the grid and the form show NONE")
+    equal(node["tags"]["ParamMode"], "PARAM_MODE_USER", "the form shows the stored mode")
+    equal(node["effectiveTags"]["ParamMode"], "PARAM_MODE_USER", "the grid shows it too")
     equal(document.find("Airspeed").tags["ParamMode"], "PARAM_MODE_USER",
           "the list keeps its own mode")
 
@@ -2674,6 +2670,27 @@ def test_a_smart_data_project_has_no_param_mode(work: Path) -> None:
     api.add({"parent": "", "kind": "primitive"})
     equal(document.find("NewParameter").tags["ParamMode"], "PARAM_MODE_NONE",
           "a new parameter is saved with NONE")
+    document.save()
+
+    shared = work / "shared.xml"
+    shared.write_text(_FIXTURE_LIST.replace("Airspeed", "Sensor23po")
+                      .replace("PARAM_MODE_USER", "PARAM_MODE_FACTORY")
+                      .replace('arraySize="1"', 'arraySize="2"')
+                      .replace('logId="100"', 'logId="410"'), encoding="utf-8")
+    original = shared.read_bytes()
+    imported = document.add_existing_list(str(shared))
+    merged_state = api.state({"allLists": True})
+    merged = merged_state["tree"]
+    equal({item["name"]: item["effectiveTags"]["ParamMode"] for item in merged},
+          {"Airspeed": "PARAM_MODE_USER", "NewParameter": "PARAM_MODE_NONE",
+           "Sensor23po": "PARAM_MODE_FACTORY"}, "all-lists view uses each owner's mode")
+    if shutil.which("node"):
+        import subprocess
+        run = subprocess.run(["node", str(Path(__file__).with_name("check_mode_form.js"))],
+                             input=json.dumps(merged_state), capture_output=True, text=True)
+        check(run.returncode == 0, f"the JavaScript grid and form: {run.stderr}")
+    else:
+        print("SKIPPED: Node.js is required to exercise the JavaScript grid and form.")
     equal(document.validate_codes("TAG003") + document.validate_codes("TAG001"), 0,
           "NONE is a valid mode and nothing is missing")
 
@@ -2682,9 +2699,12 @@ def test_a_smart_data_project_has_no_param_mode(work: Path) -> None:
     source = next(Path(path) for path in result["files"]
                   if Path(path).name == "cg_parameter_list.c")
     text = source.read_text(encoding="utf-8")
-    equal(text.count(".TagParamMode = (uint32_t)PARAM_MODE_NONE,"), 2,
-          "the code gives both parameters NONE")
-    check("(uint32_t)PARAM_MODE_USER" not in text, "and nothing else")
+    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint32_t\)(\w+),', text)
+    equal(dict(rows), {"Airspeed": "PARAM_MODE_USER", "NewParameter": "PARAM_MODE_NONE",
+                       "Sensor23po[0]": "PARAM_MODE_FACTORY", "Sensor23po[1]": "PARAM_MODE_FACTORY"},
+          "each generated descriptor has the mode of its own declaration")
+    equal(shared.read_bytes(), original, "building preserved the external sublist")
+    equal(imported.read_bytes(), original, "building preserved the imported XML")
 
     read_back = {item.name: item.tags.get("ParamMode")
                  for item in read_xml(document.path, DiagnosticCollector()).parameters}
@@ -3052,7 +3072,7 @@ CASES: List[Tuple[str, Callable[[Path], None]]] = [
     ("the project file is plain JSON", test_the_project_file_is_plain_json),
     ("a free tag takes a number", test_a_free_tag_takes_a_number),
     ("a copy is named like a copy", test_a_copy_is_named_like_a_copy),
-    ("a smart-data project has no param mode", test_a_smart_data_project_has_no_param_mode),
+    ("smart data preserves read-only parameter modes", test_smart_data_preserves_read_only_modes),
     ("the lists are numbered defines", test_the_lists_are_numbered_defines),
     ("an emptied free tag is no tag", test_an_emptied_free_tag_is_no_tag),
     ("the free tags have columns", test_the_free_tags_have_columns),

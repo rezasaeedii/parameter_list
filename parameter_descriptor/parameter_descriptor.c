@@ -31,15 +31,18 @@
  * @param index_ Index of the parameter in the parameter list.
  * @param type_ Type the smart data object has to be.
  * @param pDesc_ Pointer to the parameter descriptor in the parameter list.
- * @return eSMART_DATA_ERROR_NULL_POINTER if there is no parameter at the index,
- *         eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED if its smart data object is
- *         of another type.
+ * @return ePARAMETER_DESCRIPTOR_ERROR_INDEX for an unknown index,
+ *         ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE for a missing smart data
+ *         object, or ePARAMETER_DESCRIPTOR_ERROR_TYPE for a different type.
  */
 #define GET_BY_INDEX_(index_, type_, pDesc_)                                            \
     do {                                                                                \
         (pDesc_) = (sParameterDescriptor *)fParameterList_GetByIndex(index_);           \
         if ((pDesc_) == NULL) {                                                         \
             return ePARAMETER_DESCRIPTOR_ERROR_INDEX;                                   \
+        }                                                                               \
+        if ((pDesc_)->pSmartData == NULL) {                                             \
+            return ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE;                          \
         }                                                                               \
         if (((const sSmartDataCore *)(pDesc_)->pSmartData)->TypeInfo.Type != (type_)) { \
             return ePARAMETER_DESCRIPTOR_ERROR_TYPE;                                    \
@@ -60,7 +63,7 @@
 
 
 /**
- * @brief Raises the write event whenever a write to the parameter is accessed via fParameterDescriptor_WriteXXAndNotify() functions.
+ * @brief Receives an accepted write from a typed fParameterList_*_WriteAndNotify().
  *
  * @note Don't put your code in the function's body. Copy this function without PARAMETER_LIST_WEAK specifier and implement your own
  * logic in the application.
@@ -80,8 +83,8 @@ PARAMETER_LIST_WEAK void fParameterDescriptor_ParameterWriteCompletedCallback(vo
  *        list; NULL when the index is out of range.
  *
  * It is defined by the generated parameter list, which is built together with
- * this library; the fParameterList_..._ReadByIndex / _WriteByIndex functions
- * use it to find a smart data object.
+ * this library. The typed read, write and reset functions use it to find a
+ * smart data object.
  */
 PARAMETER_LIST_WEAK const sParameterDescriptor *fParameterList_GetByIndex(uint16_t index) {
 
@@ -94,6 +97,17 @@ PARAMETER_LIST_WEAK const sParameterDescriptor *fParameterList_GetByIndex(uint16
  * │                                BOOLEAN                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_B8_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_B8, pDesc);
+
+    if (fSmartData_B8_Rst((sSmartDataB8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -476,6 +490,9 @@ eParameterDescriptorStatus fParameterList_B8_HasBeenWrittenSoFar(uint16_t index,
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_B8, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_B8_HasBeenWrittenSoFar((sSmartDataB8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -508,6 +525,17 @@ eParameterDescriptorStatus fParameterList_B8_GetTimestamp(uint16_t index, uint64
  * │                                UINT8_T                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_U8_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_U8, pDesc);
+
+    if (fSmartData_U8_Rst((sSmartDataU8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -889,6 +917,9 @@ eParameterDescriptorStatus fParameterList_U8_HasBeenWrittenSoFar(uint16_t index,
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U8, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_U8_HasBeenWrittenSoFar((sSmartDataU8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -921,6 +952,17 @@ eParameterDescriptorStatus fParameterList_U8_GetTimestamp(uint16_t index, uint64
  * │                                 INT8_T                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_I8_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_I8, pDesc);
+
+    if (fSmartData_I8_Rst((sSmartDataI8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -1302,6 +1344,9 @@ eParameterDescriptorStatus fParameterList_I8_HasBeenWrittenSoFar(uint16_t index,
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I8, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_I8_HasBeenWrittenSoFar((sSmartDataI8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1334,6 +1379,17 @@ eParameterDescriptorStatus fParameterList_I8_GetTimestamp(uint16_t index, uint64
  * │                                UINT16_T                                  │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_U16_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_U16, pDesc);
+
+    if (fSmartData_U16_Rst((sSmartDataU16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -1715,6 +1771,9 @@ eParameterDescriptorStatus fParameterList_U16_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U16, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_U16_HasBeenWrittenSoFar((sSmartDataU16*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1747,6 +1806,17 @@ eParameterDescriptorStatus fParameterList_U16_GetTimestamp(uint16_t index, uint6
  * │                                INT16_T                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_I16_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_I16, pDesc);
+
+    if (fSmartData_I16_Rst((sSmartDataI16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -2128,6 +2198,9 @@ eParameterDescriptorStatus fParameterList_I16_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I16, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_I16_HasBeenWrittenSoFar((sSmartDataI16*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2160,6 +2233,17 @@ eParameterDescriptorStatus fParameterList_I16_GetTimestamp(uint16_t index, uint6
  * │                                UINT32_T                                  │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_U32_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_U32, pDesc);
+
+    if (fSmartData_U32_Rst((sSmartDataU32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -2541,6 +2625,9 @@ eParameterDescriptorStatus fParameterList_U32_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U32, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_U32_HasBeenWrittenSoFar((sSmartDataU32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2573,6 +2660,17 @@ eParameterDescriptorStatus fParameterList_U32_GetTimestamp(uint16_t index, uint6
  * │                                INT32_T                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_I32_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_I32, pDesc);
+
+    if (fSmartData_I32_Rst((sSmartDataI32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -2954,6 +3052,9 @@ eParameterDescriptorStatus fParameterList_I32_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I32, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_I32_HasBeenWrittenSoFar((sSmartDataI32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2986,6 +3087,17 @@ eParameterDescriptorStatus fParameterList_I32_GetTimestamp(uint16_t index, uint6
  * │                                UINT64_T                                  │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_U64_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_U64, pDesc);
+
+    if (fSmartData_U64_Rst((sSmartDataU64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -3367,6 +3479,9 @@ eParameterDescriptorStatus fParameterList_U64_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U64, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_U64_HasBeenWrittenSoFar((sSmartDataU64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3399,6 +3514,17 @@ eParameterDescriptorStatus fParameterList_U64_GetTimestamp(uint16_t index, uint6
  * │                                INT64_T                                   │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_I64_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_I64, pDesc);
+
+    if (fSmartData_I64_Rst((sSmartDataI64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -3780,6 +3906,9 @@ eParameterDescriptorStatus fParameterList_I64_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I64, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_I64_HasBeenWrittenSoFar((sSmartDataI64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3812,6 +3941,17 @@ eParameterDescriptorStatus fParameterList_I64_GetTimestamp(uint16_t index, uint6
  * │                               FLOAT32_T                                  │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
+
+eParameterDescriptorStatus fParameterList_F32_Rst(uint16_t index) {
+
+    sParameterDescriptor *pDesc = NULL;
+    GET_BY_INDEX_(index, eSMART_DATA_TYPE_F32, pDesc);
+
+    if (fSmartData_F32_Rst((sSmartDataF32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
+    return ePARAMETER_DESCRIPTOR_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data of the parameter at an
@@ -4193,6 +4333,9 @@ eParameterDescriptorStatus fParameterList_F32_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_F32, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_F32_HasBeenWrittenSoFar((sSmartDataF32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4232,7 +4375,7 @@ eParameterDescriptorStatus fParameterList_F32_GetTimestamp(uint16_t index, uint6
 *
 * @param index Index of the parameter in the parameter list.
 * @return eParameterDescriptorStatus Status of the reset operation;
-*         eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED if that parameter is not
+*         ePARAMETER_DESCRIPTOR_ERROR_TYPE if that parameter is not
 *         a float64_t.
 */
 eParameterDescriptorStatus fParameterList_F64_Rst(uint16_t index) {
@@ -4627,6 +4770,9 @@ eParameterDescriptorStatus fParameterList_F64_HasBeenWrittenSoFar(uint16_t index
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_F64, pDesc);
 
+    if (pOutHasBeenWritten == NULL) {
+        return ePARAMETER_DESCRIPTOR_ERROR_READ;
+    }
     *pOutHasBeenWritten = fSmartData_F64_HasBeenWrittenSoFar((sSmartDataF64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;

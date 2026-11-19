@@ -97,7 +97,8 @@ typedef enum {
     eSMART_DATA_TYPE_I64,
     eSMART_DATA_TYPE_F32,
     eSMART_DATA_TYPE_F64,
-    eSMART_DATA_TYPE_ENUMERATION
+    eSMART_DATA_TYPE_ENUMERATION,
+    eSMART_DATA_TYPE_INVALID
 
 } eSmartDataType;
 
@@ -434,7 +435,13 @@ typedef struct {
 
 /* Exported functions ------------------------------------------------------- */
 
+/** Return the object's type, or eSMART_DATA_TYPE_INVALID for NULL. */
 eSmartDataType fSmartData_GetType(void* pSmartData);
+
+/* Each typed Rst restores the stored default, clears both timestamps and the
+ * written flag, and marks the value new for every reader. It keeps the limits,
+ * unit and integer enum validator. The default is restored even if the
+ * application has since narrowed the allowed range. */
 
 /*
  * ┌──────────────────────────────────────────────────────────────────────────┐
@@ -442,7 +449,7 @@ eSmartDataType fSmartData_GetType(void* pSmartData);
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_B8_Ctor(sSmartDataB8 * const me, bool_t defaultVal);
-eSmartDataStatus fSmartData_F64_Rst(sSmartDataF64 * const me);
+eSmartDataStatus fSmartData_B8_Rst(sSmartDataB8 * const me);
 eSmartDataStatus fSmartData_B8_Read(sSmartDataB8 * const me, bool_t * pOutValue);
 eSmartDataStatus fSmartData_B8_ReadAndGetTimestampUs(sSmartDataB8 * const me, bool_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_B8_ReadIfChanged(sSmartDataB8 * const me, bool_t * pReferenceValue, bool_t * pOutValue);
@@ -470,6 +477,7 @@ eSmartDataStatus fSmartData_B8_GetValueSize(sSmartDataB8 * const me, size_t *pOu
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uint8_t maxVal, uint8_t defaultVal, uint8_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_U8_Rst(sSmartDataU8 * const me);
 eSmartDataStatus fSmartData_U8_Read(sSmartDataU8 * const me, uint8_t * pOutValue);
 eSmartDataStatus fSmartData_U8_ReadAndGetTimestampUs(sSmartDataU8 * const me, uint8_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_U8_ReadIfChanged(sSmartDataU8 * const me, uint8_t * pReferenceValue, uint8_t * pOutValue);
@@ -504,6 +512,7 @@ eSmartDataStatus fSmartData_U8_GetValueSize(sSmartDataU8 * const me, size_t *pOu
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8_t maxVal, int8_t defaultVal, int8_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_I8_Rst(sSmartDataI8 * const me);
 eSmartDataStatus fSmartData_I8_Read(sSmartDataI8 * const me, int8_t * pOutValue);
 eSmartDataStatus fSmartData_I8_ReadAndGetTimestampUs(sSmartDataI8 * const me, int8_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_I8_ReadIfChanged(sSmartDataI8 * const me, int8_t * pReferenceValue, int8_t * pOutValue);
@@ -538,6 +547,7 @@ eSmartDataStatus fSmartData_I8_GetValueSize(sSmartDataI8 * const me, size_t *pOu
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, uint16_t maxVal, uint16_t defaultVal, uint16_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_U16_Rst(sSmartDataU16 * const me);
 eSmartDataStatus fSmartData_U16_Read(sSmartDataU16 * const me, uint16_t * pOutValue);
 eSmartDataStatus fSmartData_U16_ReadAndGetTimestampUs(sSmartDataU16 * const me, uint16_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_U16_ReadIfChanged(sSmartDataU16 * const me, uint16_t * pReferenceValue, uint16_t * pOutValue);
@@ -572,6 +582,7 @@ eSmartDataStatus fSmartData_U16_GetValueSize(sSmartDataU16 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, int16_t maxVal, int16_t defaultVal, int16_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_I16_Rst(sSmartDataI16 * const me);
 eSmartDataStatus fSmartData_I16_Read(sSmartDataI16 * const me, int16_t * pOutValue);
 eSmartDataStatus fSmartData_I16_ReadAndGetTimestampUs(sSmartDataI16 * const me, int16_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_I16_ReadIfChanged(sSmartDataI16 * const me, int16_t * pReferenceValue, int16_t * pOutValue);
@@ -607,6 +618,7 @@ eSmartDataStatus fSmartData_I16_GetValueSize(sSmartDataI16 * const me, size_t *p
  */
 
 eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, uint32_t maxVal, uint32_t defaultVal, uint32_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_U32_Rst(sSmartDataU32 * const me);
 eSmartDataStatus fSmartData_U32_Read(sSmartDataU32 * const me, uint32_t * pOutValue);
 eSmartDataStatus fSmartData_U32_ReadAndGetTimestampUs(sSmartDataU32 * const me, uint32_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_U32_ReadIfChanged(sSmartDataU32 * const me, uint32_t * pReferenceValue, uint32_t * pOutValue);
@@ -641,6 +653,7 @@ eSmartDataStatus fSmartData_U32_GetValueSize(sSmartDataU32 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, int32_t maxVal, int32_t defaultVal, int32_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_I32_Rst(sSmartDataI32 * const me);
 eSmartDataStatus fSmartData_I32_Read(sSmartDataI32 * const me, int32_t * pOutValue);
 eSmartDataStatus fSmartData_I32_ReadAndGetTimestampUs(sSmartDataI32 * const me, int32_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_I32_ReadIfChanged(sSmartDataI32 * const me, int32_t * pReferenceValue, int32_t * pOutValue);
@@ -675,6 +688,7 @@ eSmartDataStatus fSmartData_I32_GetValueSize(sSmartDataI32 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, uint64_t maxVal, uint64_t defaultVal, uint64_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_U64_Rst(sSmartDataU64 * const me);
 eSmartDataStatus fSmartData_U64_Read(sSmartDataU64 * const me, uint64_t * pOutValue);
 eSmartDataStatus fSmartData_U64_ReadAndGetTimestampUs(sSmartDataU64 * const me, uint64_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_U64_ReadIfChanged(sSmartDataU64 * const me, uint64_t * pReferenceValue, uint64_t * pOutValue);
@@ -709,6 +723,7 @@ eSmartDataStatus fSmartData_U64_GetValueSize(sSmartDataU64 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64 * const me, int64_t minVal, int64_t maxVal, int64_t defaultVal, int64_t resolution, const char *pUnit, fSmartDataIsValid fpIsValueValid);
+eSmartDataStatus fSmartData_I64_Rst(sSmartDataI64 * const me);
 eSmartDataStatus fSmartData_I64_Read(sSmartDataI64 * const me, int64_t * pOutValue);
 eSmartDataStatus fSmartData_I64_ReadAndGetTimestampUs(sSmartDataI64 * const me, int64_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_I64_ReadIfChanged(sSmartDataI64 * const me, int64_t * pReferenceValue, int64_t * pOutValue);
@@ -743,6 +758,7 @@ eSmartDataStatus fSmartData_I64_GetValueSize(sSmartDataI64 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_F32_Ctor(sSmartDataF32 * const me, float32_t minVal, float32_t maxVal, float32_t defaultVal, float32_t resolution, const char *pUnit);
+eSmartDataStatus fSmartData_F32_Rst(sSmartDataF32 * const me);
 eSmartDataStatus fSmartData_F32_Read(sSmartDataF32 * const me, float32_t * pOutValue);
 eSmartDataStatus fSmartData_F32_ReadAndGetTimestampUs(sSmartDataF32 * const me, float32_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_F32_ReadIfChanged(sSmartDataF32 * const me, float32_t * pReferenceValue, float32_t * pOutValue);
@@ -777,6 +793,7 @@ eSmartDataStatus fSmartData_F32_GetValueSize(sSmartDataF32 * const me, size_t *p
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 eSmartDataStatus fSmartData_F64_Ctor(sSmartDataF64 * const me, float64_t minVal, float64_t maxVal, float64_t defaultVal, float64_t resolution, const char *pUnit);
+eSmartDataStatus fSmartData_F64_Rst(sSmartDataF64 * const me);
 eSmartDataStatus fSmartData_F64_Read(sSmartDataF64 * const me, float64_t * pOutValue);
 eSmartDataStatus fSmartData_F64_ReadAndGetTimestampUs(sSmartDataF64 * const me, float64_t * pOutValue, uint64_t *pOutTimestampUs);
 eSmartDataStatus fSmartData_F64_ReadIfChanged(sSmartDataF64 * const me, float64_t * pReferenceValue, float64_t * pOutValue);

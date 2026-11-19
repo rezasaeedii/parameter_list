@@ -69,14 +69,23 @@
         }\
     } while(0)
 
+/* Restore the stored default and the initial read/write history. Integer
+ * constructors can install an enum validator that also applies after reset. */
+#define RESET_VALUE_(pSd_)                                               \
+    do {                                                                 \
+        ASSERT_NOT_NULL_(pSd_);                                          \
+        (pSd_)->Value = (pSd_)->_defaultValue;                           \
+        (pSd_)->_core.TimestampUs = 0ULL;                                \
+        (pSd_)->_core.LastReadTimestampUs = 0ULL;                        \
+        (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;            \
+        (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;        \
+    } while (0)
+
 /**
  * @brief Checks whether a value is within the configured smart data range.
  *
- * @note  Written as "not (min <= value <= max)" rather than "value < min or
- *        value > max": the two agree on every number, but a NaN compares false
- *        to everything and so passed the second form, and a NaN in a float
- *        parameter is exactly what a range check is there to keep out.  The
- *        other checks in this file follow the same rule.
+ * @note F32 and F64 accept NaN as a value, a default, or a bound.
+ *       A NaN bound leaves that side of the range open.
  *
  * @param pSd_ Pointer to the smart data object.
  * @param pVal_ Pointer to the value to be checked.
@@ -523,16 +532,14 @@ do {                                                                            
   ==============================================================================
 */
 /**
- * @brief
- *
- * @param pSmartData
- * @return eSmartDataType
+ * @brief Gets the value type recorded by the Smart Data constructor.
+ * @param pSmartData Pointer to a Smart Data object.
+ * @return The value type, or eSMART_DATA_TYPE_INVALID for a null pointer.
  */
 eSmartDataType fSmartData_GetType(void* pSmartData) {
 
-    sSmartDataCore *pCore = (sSmartDataCore*)pSmartData;
-
-    return pCore->TypeInfo.Type;
+    const sSmartDataCore *pCore = (const sSmartDataCore *)pSmartData;
+    return pCore == NULL ? eSMART_DATA_TYPE_INVALID : pCore->TypeInfo.Type;
 }
 
 /*
@@ -565,6 +572,13 @@ eSmartDataStatus fSmartData_B8_Ctor(sSmartDataB8 * const me, bool_t defaultVal) 
     me->Value = defaultVal;
     me->_defaultValue = defaultVal;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_B8_Rst(sSmartDataB8 * const me) {
+
+    RESET_VALUE_(me);
+    me->_core.fpIsValueValid = NULL;
     return eSMART_DATA_OK;
 }
 
@@ -910,6 +924,12 @@ eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uin
     me->_resolution = resolution;
     me->pUnit = (pUnit == NULL) ? "" : pUnit;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_U8_Rst(sSmartDataU8 * const me) {
+
+    RESET_VALUE_(me);
     return eSMART_DATA_OK;
 }
 
@@ -1365,6 +1385,12 @@ eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8
     return eSMART_DATA_OK;
 }
 
+eSmartDataStatus fSmartData_I8_Rst(sSmartDataI8 * const me) {
+
+    RESET_VALUE_(me);
+    return eSMART_DATA_OK;
+}
+
 /**
  * @brief Reads the current value of the smart data.
  *
@@ -1814,6 +1840,12 @@ eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, 
     me->_resolution = resolution;
     me->pUnit = (pUnit == NULL) ? "" : pUnit;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_U16_Rst(sSmartDataU16 * const me) {
+
+    RESET_VALUE_(me);
     return eSMART_DATA_OK;
 }
 
@@ -2268,6 +2300,12 @@ eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, i
     return eSMART_DATA_OK;
 }
 
+eSmartDataStatus fSmartData_I16_Rst(sSmartDataI16 * const me) {
+
+    RESET_VALUE_(me);
+    return eSMART_DATA_OK;
+}
+
 /**
  * @brief Reads the current value of the smart data.
  *
@@ -2716,6 +2754,12 @@ eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, 
     me->_resolution = resolution;
     me->pUnit = (pUnit == NULL) ? "" : pUnit;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_U32_Rst(sSmartDataU32 * const me) {
+
+    RESET_VALUE_(me);
     return eSMART_DATA_OK;
 }
 
@@ -3170,6 +3214,12 @@ eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, i
     return eSMART_DATA_OK;
 }
 
+eSmartDataStatus fSmartData_I32_Rst(sSmartDataI32 * const me) {
+
+    RESET_VALUE_(me);
+    return eSMART_DATA_OK;
+}
+
 /**
  * @brief Reads the current value of the smart data.
  *
@@ -3618,6 +3668,12 @@ eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, 
     me->_resolution = resolution;
     me->pUnit = (pUnit == NULL) ? "" : pUnit;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_U64_Rst(sSmartDataU64 * const me) {
+
+    RESET_VALUE_(me);
     return eSMART_DATA_OK;
 }
 
@@ -4072,6 +4128,12 @@ eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64* const me, int64_t minVal, in
     return eSMART_DATA_OK;
 }
 
+eSmartDataStatus fSmartData_I64_Rst(sSmartDataI64 * const me) {
+
+    RESET_VALUE_(me);
+    return eSMART_DATA_OK;
+}
+
 
 /**
  * @brief Reads the current value of the smart data.
@@ -4518,6 +4580,13 @@ eSmartDataStatus fSmartData_F32_Ctor(sSmartDataF32* const me, float32_t minVal, 
     me->_resolution = resolution;
     me->pUnit = (pUnit == NULL) ? "" : pUnit;
 
+    return eSMART_DATA_OK;
+}
+
+eSmartDataStatus fSmartData_F32_Rst(sSmartDataF32 * const me) {
+
+    RESET_VALUE_(me);
+    me->_core.fpIsValueValid = NULL;
     return eSMART_DATA_OK;
 }
 
@@ -4977,15 +5046,8 @@ eSmartDataStatus fSmartData_F64_Ctor(sSmartDataF64 * const me, float64_t minVal,
  */
 eSmartDataStatus fSmartData_F64_Rst(sSmartDataF64 * const me) {
 
-    ASSERT_NOT_NULL_(me);
-
-    me->_core.TimestampUs = 0x0ULL;
-    me->_core.LastReadTimestampUs = 0x0ULL;
+    RESET_VALUE_(me);
     me->_core.fpIsValueValid = NULL;
-    me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
-    me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
-    me->Value = me->_defaultValue;
-
     return eSMART_DATA_OK;
 }
 
