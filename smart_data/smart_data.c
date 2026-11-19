@@ -328,6 +328,34 @@ do {                                                                            
  */
 #define WRITE_(pSd_, pVal_) WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, fChrono_GetContinuousTickUs())
 
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param pSd_ Pointer to the smart data object.
+ * @param pVal_ Pointer to the value to be written.
+ * @param timestampUs_ Timestamp associated with the value in microseconds.
+ */
+#define WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                  \
+    do {                                                                                                \
+        ASSERT_NOT_NULL_(pSd_);                                                                         \
+        ASSERT_NOT_NULL_(pVal_);                                                                        \
+        if(*(pVal_) != ((pSd_)->Value)) {                                                               \
+            WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_);                                        \
+        } else {                                                                                        \
+            return eSMART_DATA_ERROR_DATA_NOT_CHANGED;                                                  \
+        }                                                                                               \
+    } while (0)
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, and updates its write status and timestamp.
+ *
+ * @param pSd_ Pointer to the smart data object.
+ * @param pVal_ Pointer to the value to be written.
+ */
+#define WRITE_IF_CHANGED(pSd_, pVal_)  WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(pSd_, pVal_, fChrono_GetContinuousTickUs())
+
+
 /**
  * @brief Checks whether the smart data has been written at least once.
  *
@@ -494,6 +522,18 @@ do {                                                                            
                         ##### Exported Functions #####
   ==============================================================================
 */
+/**
+ * @brief
+ *
+ * @param pSmartData
+ * @return eSmartDataType
+ */
+eSmartDataType fSmartData_GetType(void* pSmartData) {
+
+    sSmartDataCore *pCore = (sSmartDataCore*)pSmartData;
+
+    return pCore->TypeInfo.Type;
+}
 
 /*
  * ┌──────────────────────────────────────────────────────────────────────────┐
@@ -708,6 +748,35 @@ eSmartDataStatus fSmartData_B8_Write(sSmartDataB8 * const me, bool_t *pValue){
 eSmartDataStatus fSmartData_B8_WriteWithTimestampUs(sSmartDataB8 * const me, bool_t *pValue, uint64_t timestampUs){
 
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_B8_WriteIfChanged(sSmartDataB8 * const me, bool_t *pValue) {
+
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_B8_WriteIfChangedWithTimestampUs(sSmartDataB8 * const me, bool_t *pValue, uint64_t timestampUs) {
+
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }
@@ -1026,6 +1095,37 @@ eSmartDataStatus fSmartData_U8_WriteWithTimestampUs(sSmartDataU8 * const me, uin
 
     CHECK_RANGE_(me, pValue);
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U8_WriteIfChanged(sSmartDataU8 * const me, uint8_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U8_WriteIfChangedWithTimestampUs(sSmartDataU8 * const me, uint8_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }
@@ -1451,6 +1551,38 @@ eSmartDataStatus fSmartData_I8_WriteWithTimestampUs(sSmartDataI8 * const me, int
     return eSMART_DATA_OK;
 }
 
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I8_WriteIfChanged(sSmartDataI8 * const me, int8_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I8_WriteIfChangedWithTimestampUs(sSmartDataI8 * const me, int8_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
 /**
  * @brief Checks whether the smart data has been written at least once.
  *
@@ -1867,6 +1999,37 @@ eSmartDataStatus fSmartData_U16_WriteWithTimestampUs(sSmartDataU16 * const me, u
 
     CHECK_RANGE_(me, pValue);
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U16_WriteIfChanged(sSmartDataU16 * const me, uint16_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U16_WriteIfChangedWithTimestampUs(sSmartDataU16 * const me, uint16_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }
@@ -2292,6 +2455,37 @@ eSmartDataStatus fSmartData_I16_WriteWithTimestampUs(sSmartDataI16 * const me, i
 }
 
 /**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I16_WriteIfChanged(sSmartDataI16 * const me, int16_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I16_WriteIfChangedWithTimestampUs(sSmartDataI16 * const me, int16_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
  * @brief Checks whether the smart data has been written at least once.
  *
  * @param me Pointer to the smart data object.
@@ -2707,6 +2901,37 @@ eSmartDataStatus fSmartData_U32_WriteWithTimestampUs(sSmartDataU32 * const me, u
 
     CHECK_RANGE_(me, pValue);
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U32_WriteIfChanged(sSmartDataU32 * const me, uint32_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U32_WriteIfChangedWithTimestampUs(sSmartDataU32 * const me, uint32_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }
@@ -3132,6 +3357,37 @@ eSmartDataStatus fSmartData_I32_WriteWithTimestampUs(sSmartDataI32 * const me, i
 }
 
 /**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I32_WriteIfChanged(sSmartDataI32 * const me, int32_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I32_WriteIfChangedWithTimestampUs(sSmartDataI32 * const me, int32_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
  * @brief Checks whether the smart data has been written at least once.
  *
  * @param me Pointer to the smart data object.
@@ -3547,6 +3803,37 @@ eSmartDataStatus fSmartData_U64_WriteWithTimestampUs(sSmartDataU64 * const me, u
 
     CHECK_RANGE_(me, pValue);
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U64_WriteIfChanged(sSmartDataU64 * const me, uint64_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_U64_WriteIfChangedWithTimestampUs(sSmartDataU64 * const me, uint64_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }
@@ -3973,6 +4260,37 @@ eSmartDataStatus fSmartData_I64_WriteWithTimestampUs(sSmartDataI64* const me, in
 }
 
 /**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I64_WriteIfChanged(sSmartDataI64 * const me, int64_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_I64_WriteIfChangedWithTimestampUs(sSmartDataI64 * const me, int64_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
  * @brief Checks whether the smart data has been written at least once.
  *
  * @param me Pointer to the smart data object.
@@ -4390,6 +4708,37 @@ eSmartDataStatus fSmartData_F32_WriteWithTimestampUs(sSmartDataF32* const me, fl
 }
 
 /**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_F32_WriteIfChanged(sSmartDataF32 * const me, float32_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_F32_WriteIfChangedWithTimestampUs(sSmartDataF32 * const me, float32_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
  * @brief Checks whether the smart data has been written at least once.
  *
  * @param me Pointer to the smart data object.
@@ -4620,6 +4969,25 @@ eSmartDataStatus fSmartData_F64_Ctor(sSmartDataF64 * const me, float64_t minVal,
     return eSMART_DATA_OK;
 }
 
+/**
+ * @brief Resets a F64 smart data object to its default state.
+ *
+ * @param me Pointer to the smart data object.
+ * @return eSmartDataStatus Status of the reset operation.
+ */
+eSmartDataStatus fSmartData_F64_Rst(sSmartDataF64 * const me) {
+
+    ASSERT_NOT_NULL_(me);
+
+    me->_core.TimestampUs = 0x0ULL;
+    me->_core.LastReadTimestampUs = 0x0ULL;
+    me->_core.fpIsValueValid = NULL;
+    me->_core.ReadWriteStatus.UserFlags = UINT32_MAX;
+    me->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;
+    me->Value = me->_defaultValue;
+
+    return eSMART_DATA_OK;
+}
 
 /**
  * @brief Reads the current value of the smart data.
@@ -4803,6 +5171,37 @@ eSmartDataStatus fSmartData_F64_WriteWithTimestampUs(sSmartDataF64 * const me, f
 
     CHECK_RANGE_(me, pValue);
     WRITE_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_F64_WriteIfChanged(sSmartDataF64 * const me, float64_t *pValue) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED(me, pValue);
+
+    return eSMART_DATA_OK;
+}
+
+/**
+ * @brief Writes a value to the smart data only if the new value differs from the current one, using the specified timestamp.
+ *
+ * @param me Pointer to the smart data object.
+ * @param pValue Pointer to the value to be written.
+ * @param timestampUs Timestamp associated with the value, in microseconds.
+ * @return eSmartDataStatus Status of the write operation.
+ */
+eSmartDataStatus fSmartData_F64_WriteIfChangedWithTimestampUs(sSmartDataF64 * const me, float64_t *pValue, uint64_t timestampUs) {
+
+    CHECK_RANGE_(me, pValue);
+    WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(me, pValue, timestampUs);
 
     return eSMART_DATA_OK;
 }

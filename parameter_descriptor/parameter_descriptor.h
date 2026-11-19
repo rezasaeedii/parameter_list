@@ -33,9 +33,37 @@ extern "C" {
 #include <stdint.h>
 #include <stdbool.h>
 
-#include "smart_data.h"
-
 /* Exported defines --------------------------------------------------------- */
+#ifndef float32_t__
+
+#define float32_t__
+typedef float   float32_t;
+
+#endif  //float32_t__
+
+#ifndef float64_t__
+
+#define float64_t__
+typedef double  float64_t;
+
+#endif  //float64_t__
+
+#ifndef bool_t__
+
+#define bool_t__
+
+typedef bool    bool_t;
+
+#ifndef FALSE
+#define FALSE ((bool_t)0)
+#endif  //FALSE
+
+#ifndef TRUE
+#define TRUE  ((bool_t)1)
+#endif  //TRUE
+
+#endif  //bool_t__
+
 /**
  * @brief Compiler independent 'weak' attribute.
  *
@@ -64,7 +92,10 @@ typedef enum {
 
     ePARAMETER_DESCRIPTOR_OK = 0,
     ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE,
-    ePARAMETER_DESCRIPTOR_ERROR_WRITE
+    ePARAMETER_DESCRIPTOR_ERROR_TYPE,
+    ePARAMETER_DESCRIPTOR_ERROR_WRITE,
+    ePARAMETER_DESCRIPTOR_ERROR_READ,
+    ePARAMETER_DESCRIPTOR_ERROR_INDEX
 
 } eParameterDescriptorStatus;
 
@@ -79,6 +110,58 @@ typedef enum {
     ePARAMETER_TYPE_COMMAND
 
 } eParameterType;
+
+
+/**
+ * @brief Unique identifier for a user of the parameter descriptor system.
+ *
+ * This enum has 32 members (ePARAMETER_DESCRIPTOR_USER_ID_1 through
+ * ePARAMETER_DESCRIPTOR_USER_ID_32). A corresponding enum is defined in
+ * smart_data.h -- if this enum is modified, smart_data.h must be
+ * updated accordingly.
+ *
+ * @note ePARAMETER_DESCRIPTOR_USER_ID_QTY is not a valid user ID; it
+ *       represents the total number of user IDs.
+ */
+typedef enum {
+
+    ePARAMETER_DESCRIPTOR_USER_ID_1,   /**< User ID 1 */
+    ePARAMETER_DESCRIPTOR_USER_ID_2,   /**< User ID 2 */
+    ePARAMETER_DESCRIPTOR_USER_ID_3,   /**< User ID 3 */
+    ePARAMETER_DESCRIPTOR_USER_ID_4,   /**< User ID 4 */
+    ePARAMETER_DESCRIPTOR_USER_ID_5,   /**< User ID 5 */
+    ePARAMETER_DESCRIPTOR_USER_ID_6,   /**< User ID 6 */
+    ePARAMETER_DESCRIPTOR_USER_ID_7,   /**< User ID 7 */
+    ePARAMETER_DESCRIPTOR_USER_ID_8,   /**< User ID 8 */
+    ePARAMETER_DESCRIPTOR_USER_ID_9,   /**< User ID 9 */
+    ePARAMETER_DESCRIPTOR_USER_ID_10,  /**< User ID 10 */
+    ePARAMETER_DESCRIPTOR_USER_ID_11,  /**< User ID 11 */
+    ePARAMETER_DESCRIPTOR_USER_ID_12,  /**< User ID 12 */
+    ePARAMETER_DESCRIPTOR_USER_ID_13,  /**< User ID 13 */
+    ePARAMETER_DESCRIPTOR_USER_ID_14,  /**< User ID 14 */
+    ePARAMETER_DESCRIPTOR_USER_ID_15,  /**< User ID 15 */
+    ePARAMETER_DESCRIPTOR_USER_ID_16,  /**< User ID 16 */
+    ePARAMETER_DESCRIPTOR_USER_ID_17,  /**< User ID 17 */
+    ePARAMETER_DESCRIPTOR_USER_ID_18,  /**< User ID 18 */
+    ePARAMETER_DESCRIPTOR_USER_ID_19,  /**< User ID 19 */
+    ePARAMETER_DESCRIPTOR_USER_ID_20,  /**< User ID 20 */
+    ePARAMETER_DESCRIPTOR_USER_ID_21,  /**< User ID 21 */
+    ePARAMETER_DESCRIPTOR_USER_ID_22,  /**< User ID 22 */
+    ePARAMETER_DESCRIPTOR_USER_ID_23,  /**< User ID 23 */
+    ePARAMETER_DESCRIPTOR_USER_ID_24,  /**< User ID 24 */
+    ePARAMETER_DESCRIPTOR_USER_ID_25,  /**< User ID 25 */
+    ePARAMETER_DESCRIPTOR_USER_ID_26,  /**< User ID 26 */
+    ePARAMETER_DESCRIPTOR_USER_ID_27,  /**< User ID 27 */
+    ePARAMETER_DESCRIPTOR_USER_ID_28,  /**< User ID 28 */
+    ePARAMETER_DESCRIPTOR_USER_ID_29,  /**< User ID 29 */
+    ePARAMETER_DESCRIPTOR_USER_ID_30,  /**< User ID 30 */
+    ePARAMETER_DESCRIPTOR_USER_ID_31,  /**< User ID 31 */
+    ePARAMETER_DESCRIPTOR_USER_ID_32,  /**< User ID 32 */
+
+    ePARAMETER_DESCRIPTOR_USER_ID_QTY  /**< Total number of user IDs */
+
+} eParameterDescriptorUserId;
+
 
 /**
  * @brief Full description of one parameter.
@@ -127,45 +210,262 @@ typedef struct {
 } sParameterDescriptor;
 
 /* Exported functions ------------------------------------------------------- */
-eParameterDescriptorStatus fParameterDescriptor_WriteB8(const sParameterDescriptor * pParamDesc, bool_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteU8(const sParameterDescriptor * pParamDesc, uint8_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteI8(const sParameterDescriptor * pParamDesc, int8_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteU16(const sParameterDescriptor * pParamDesc, uint16_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteI16(const sParameterDescriptor * pParamDesc, int16_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteU32(const sParameterDescriptor * pParamDesc, uint32_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteI32(const sParameterDescriptor * pParamDesc, int32_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteU64(const sParameterDescriptor * pParamDesc, uint64_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteI64(const sParameterDescriptor * pParamDesc, int64_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteF32(const sParameterDescriptor * pParamDesc, float32_t value);
-eParameterDescriptorStatus fParameterDescriptor_WriteF64(const sParameterDescriptor * pParamDesc, float64_t value);
+void fParameterDescriptor_ParameterWriteCompletedCallback(void* sender, void *pEvArgs);
+const sParameterDescriptor *fParameterList_GetByIndex(uint16_t index);
 
-void fParameterDescriptor_ParameterWriteCompletedCallback(const sParameterDescriptor *sender, void *pEv);
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                BOOLEAN                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_B8_Read(uint16_t index, bool_t * pOutValue);
+eParameterDescriptorStatus fParameterList_B8_ReadAndGetTimestampUs(uint16_t index, bool_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfChanged(uint16_t index, bool_t * pReferenceValue, bool_t * pOutValue);
+eParameterDescriptorStatus fParameterList_B8_ReadIfChangedAndGetTimestampUs(uint16_t index, bool_t * pReferenceValue, bool_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsNewerThanTimestampUs(uint16_t index, bool_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, bool_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsUpdatedWithinUs(uint16_t index, bool_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, bool_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsNewForId(uint16_t index, bool_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_B8_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, bool_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_B8_Write(uint16_t index, bool_t value);
+eParameterDescriptorStatus fParameterList_B8_WriteWithTimestampUs(uint16_t index, bool_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_B8_WriteIfChanged(uint16_t index, bool_t value);
+eParameterDescriptorStatus fParameterList_B8_WriteIfChangedWithTimestampUs(uint16_t index, bool_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_B8_WriteAndNotify(uint16_t index, bool_t value);
+eParameterDescriptorStatus fParameterList_B8_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_B8_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
 
-/* Read and write the parameter at an index of the parameter list - the
-   index macros of the generated ..._defines.h - with the checks of the
-   smart data object's own Read and Write. */
-eSmartDataStatus fParameterList_B8_ReadByIndex(uint16_t index, bool_t * pOutValue);
-eSmartDataStatus fParameterList_B8_WriteByIndex(uint16_t index, bool_t *pValue);
-eSmartDataStatus fParameterList_U8_ReadByIndex(uint16_t index, uint8_t * pOutValue);
-eSmartDataStatus fParameterList_U8_WriteByIndex(uint16_t index, uint8_t *pValue);
-eSmartDataStatus fParameterList_I8_ReadByIndex(uint16_t index, int8_t * pOutValue);
-eSmartDataStatus fParameterList_I8_WriteByIndex(uint16_t index, int8_t *pValue);
-eSmartDataStatus fParameterList_U16_ReadByIndex(uint16_t index, uint16_t * pOutValue);
-eSmartDataStatus fParameterList_U16_WriteByIndex(uint16_t index, uint16_t *pValue);
-eSmartDataStatus fParameterList_I16_ReadByIndex(uint16_t index, int16_t * pOutValue);
-eSmartDataStatus fParameterList_I16_WriteByIndex(uint16_t index, int16_t *pValue);
-eSmartDataStatus fParameterList_U32_ReadByIndex(uint16_t index, uint32_t * pOutValue);
-eSmartDataStatus fParameterList_U32_WriteByIndex(uint16_t index, uint32_t *pValue);
-eSmartDataStatus fParameterList_I32_ReadByIndex(uint16_t index, int32_t * pOutValue);
-eSmartDataStatus fParameterList_I32_WriteByIndex(uint16_t index, int32_t *pValue);
-eSmartDataStatus fParameterList_U64_ReadByIndex(uint16_t index, uint64_t * pOutValue);
-eSmartDataStatus fParameterList_U64_WriteByIndex(uint16_t index, uint64_t *pValue);
-eSmartDataStatus fParameterList_I64_ReadByIndex(uint16_t index, int64_t * pOutValue);
-eSmartDataStatus fParameterList_I64_WriteByIndex(uint16_t index, int64_t *pValue);
-eSmartDataStatus fParameterList_F32_ReadByIndex(uint16_t index, float32_t * pOutValue);
-eSmartDataStatus fParameterList_F32_WriteByIndex(uint16_t index, float32_t *pValue);
-eSmartDataStatus fParameterList_F64_ReadByIndex(uint16_t index, float64_t * pOutValue);
-eSmartDataStatus fParameterList_F64_WriteByIndex(uint16_t index, float64_t *pValue);
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                UINT8_T                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_U8_Read(uint16_t index, uint8_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U8_ReadAndGetTimestampUs(uint16_t index, uint8_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfChanged(uint16_t index, uint8_t * pReferenceValue, uint8_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U8_ReadIfChangedAndGetTimestampUs(uint16_t index, uint8_t * pReferenceValue, uint8_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsNewerThanTimestampUs(uint16_t index, uint8_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, uint8_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsUpdatedWithinUs(uint16_t index, uint8_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, uint8_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsNewForId(uint16_t index, uint8_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_U8_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, uint8_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U8_Write(uint16_t index, uint8_t value);
+eParameterDescriptorStatus fParameterList_U8_WriteWithTimestampUs(uint16_t index, uint8_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U8_WriteIfChanged(uint16_t index, uint8_t value);
+eParameterDescriptorStatus fParameterList_U8_WriteIfChangedWithTimestampUs(uint16_t index, uint8_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U8_WriteAndNotify(uint16_t index, uint8_t value);
+eParameterDescriptorStatus fParameterList_U8_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_U8_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                 INT8_T                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_I8_Read(uint16_t index, int8_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I8_ReadAndGetTimestampUs(uint16_t index, int8_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfChanged(uint16_t index, int8_t * pReferenceValue, int8_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I8_ReadIfChangedAndGetTimestampUs(uint16_t index, int8_t * pReferenceValue, int8_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsNewerThanTimestampUs(uint16_t index, int8_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, int8_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsUpdatedWithinUs(uint16_t index, int8_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, int8_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsNewForId(uint16_t index, int8_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_I8_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, int8_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I8_Write(uint16_t index, int8_t value);
+eParameterDescriptorStatus fParameterList_I8_WriteWithTimestampUs(uint16_t index, int8_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I8_WriteIfChanged(uint16_t index, int8_t value);
+eParameterDescriptorStatus fParameterList_I8_WriteIfChangedWithTimestampUs(uint16_t index, int8_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I8_WriteAndNotify(uint16_t index, int8_t value);
+eParameterDescriptorStatus fParameterList_I8_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_I8_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                UINT16_T                                  │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_U16_Read(uint16_t index, uint16_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U16_ReadAndGetTimestampUs(uint16_t index, uint16_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfChanged(uint16_t index, uint16_t * pReferenceValue, uint16_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U16_ReadIfChangedAndGetTimestampUs(uint16_t index, uint16_t * pReferenceValue, uint16_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsNewerThanTimestampUs(uint16_t index, uint16_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, uint16_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsUpdatedWithinUs(uint16_t index, uint16_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, uint16_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsNewForId(uint16_t index, uint16_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_U16_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, uint16_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U16_Write(uint16_t index, uint16_t value);
+eParameterDescriptorStatus fParameterList_U16_WriteWithTimestampUs(uint16_t index, uint16_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U16_WriteIfChanged(uint16_t index, uint16_t value);
+eParameterDescriptorStatus fParameterList_U16_WriteIfChangedWithTimestampUs(uint16_t index, uint16_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U16_WriteAndNotify(uint16_t index, uint16_t value);
+eParameterDescriptorStatus fParameterList_U16_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_U16_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                INT16_T                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_I16_Read(uint16_t index, int16_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I16_ReadAndGetTimestampUs(uint16_t index, int16_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfChanged(uint16_t index, int16_t * pReferenceValue, int16_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I16_ReadIfChangedAndGetTimestampUs(uint16_t index, int16_t * pReferenceValue, int16_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsNewerThanTimestampUs(uint16_t index, int16_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, int16_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsUpdatedWithinUs(uint16_t index, int16_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, int16_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsNewForId(uint16_t index, int16_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_I16_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, int16_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I16_Write(uint16_t index, int16_t value);
+eParameterDescriptorStatus fParameterList_I16_WriteWithTimestampUs(uint16_t index, int16_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I16_WriteIfChanged(uint16_t index, int16_t value);
+eParameterDescriptorStatus fParameterList_I16_WriteIfChangedWithTimestampUs(uint16_t index, int16_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I16_WriteAndNotify(uint16_t index, int16_t value);
+eParameterDescriptorStatus fParameterList_I16_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_I16_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                UINT32_T                                  │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_U32_Read(uint16_t index, uint32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U32_ReadAndGetTimestampUs(uint16_t index, uint32_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfChanged(uint16_t index, uint32_t * pReferenceValue, uint32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U32_ReadIfChangedAndGetTimestampUs(uint16_t index, uint32_t * pReferenceValue, uint32_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsNewerThanTimestampUs(uint16_t index, uint32_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, uint32_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsUpdatedWithinUs(uint16_t index, uint32_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, uint32_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsNewForId(uint16_t index, uint32_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_U32_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, uint32_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U32_Write(uint16_t index, uint32_t value);
+eParameterDescriptorStatus fParameterList_U32_WriteWithTimestampUs(uint16_t index, uint32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U32_WriteIfChanged(uint16_t index, uint32_t value);
+eParameterDescriptorStatus fParameterList_U32_WriteIfChangedWithTimestampUs(uint16_t index, uint32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U32_WriteAndNotify(uint16_t index, uint32_t value);
+eParameterDescriptorStatus fParameterList_U32_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_U32_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                INT32_T                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_I32_Read(uint16_t index, int32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I32_ReadAndGetTimestampUs(uint16_t index, int32_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfChanged(uint16_t index, int32_t * pReferenceValue, int32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I32_ReadIfChangedAndGetTimestampUs(uint16_t index, int32_t * pReferenceValue, int32_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsNewerThanTimestampUs(uint16_t index, int32_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, int32_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsUpdatedWithinUs(uint16_t index, int32_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, int32_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsNewForId(uint16_t index, int32_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_I32_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, int32_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I32_Write(uint16_t index, int32_t value);
+eParameterDescriptorStatus fParameterList_I32_WriteWithTimestampUs(uint16_t index, int32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I32_WriteIfChanged(uint16_t index, int32_t value);
+eParameterDescriptorStatus fParameterList_I32_WriteIfChangedWithTimestampUs(uint16_t index, int32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I32_WriteAndNotify(uint16_t index, int32_t value);
+eParameterDescriptorStatus fParameterList_I32_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_I32_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                UINT64_T                                  │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_U64_Read(uint16_t index, uint64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U64_ReadAndGetTimestampUs(uint16_t index, uint64_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfChanged(uint16_t index, uint64_t * pReferenceValue, uint64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_U64_ReadIfChangedAndGetTimestampUs(uint16_t index, uint64_t * pReferenceValue, uint64_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsNewerThanTimestampUs(uint16_t index, uint64_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, uint64_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsUpdatedWithinUs(uint16_t index, uint64_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, uint64_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsNewForId(uint16_t index, uint64_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_U64_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, uint64_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_U64_Write(uint16_t index, uint64_t value);
+eParameterDescriptorStatus fParameterList_U64_WriteWithTimestampUs(uint16_t index, uint64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U64_WriteIfChanged(uint16_t index, uint64_t value);
+eParameterDescriptorStatus fParameterList_U64_WriteIfChangedWithTimestampUs(uint16_t index, uint64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_U64_WriteAndNotify(uint16_t index, uint64_t value);
+eParameterDescriptorStatus fParameterList_U64_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_U64_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                                INT64_T                                   │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_I64_Read(uint16_t index, int64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I64_ReadAndGetTimestampUs(uint16_t index, int64_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfChanged(uint16_t index, int64_t * pReferenceValue, int64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_I64_ReadIfChangedAndGetTimestampUs(uint16_t index, int64_t * pReferenceValue, int64_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsNewerThanTimestampUs(uint16_t index, int64_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, int64_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsUpdatedWithinUs(uint16_t index, int64_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, int64_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsNewForId(uint16_t index, int64_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_I64_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, int64_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_I64_Write(uint16_t index, int64_t value);
+eParameterDescriptorStatus fParameterList_I64_WriteWithTimestampUs(uint16_t index, int64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I64_WriteIfChanged(uint16_t index, int64_t value);
+eParameterDescriptorStatus fParameterList_I64_WriteIfChangedWithTimestampUs(uint16_t index, int64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_I64_WriteAndNotify(uint16_t index, int64_t value);
+eParameterDescriptorStatus fParameterList_I64_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_I64_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                               FLOAT32_T                                  │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_F32_Read(uint16_t index, float32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_F32_ReadAndGetTimestampUs(uint16_t index, float32_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfChanged(uint16_t index, float32_t * pReferenceValue, float32_t * pOutValue);
+eParameterDescriptorStatus fParameterList_F32_ReadIfChangedAndGetTimestampUs(uint16_t index, float32_t * pReferenceValue, float32_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsNewerThanTimestampUs(uint16_t index, float32_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, float32_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsUpdatedWithinUs(uint16_t index, float32_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, float32_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsNewForId(uint16_t index, float32_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_F32_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, float32_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F32_Write(uint16_t index, float32_t value);
+eParameterDescriptorStatus fParameterList_F32_WriteWithTimestampUs(uint16_t index, float32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F32_WriteIfChanged(uint16_t index, float32_t value);
+eParameterDescriptorStatus fParameterList_F32_WriteIfChangedWithTimestampUs(uint16_t index, float32_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F32_WriteAndNotify(uint16_t index, float32_t value);
+eParameterDescriptorStatus fParameterList_F32_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_F32_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
+
+/*
+* ┌──────────────────────────────────────────────────────────────────────────┐
+* │                               FLOAT64_T                                  │
+* └──────────────────────────────────────────────────────────────────────────┘
+*/
+eParameterDescriptorStatus fParameterList_F64_Rst(uint16_t index);
+eParameterDescriptorStatus fParameterList_F64_Read(uint16_t index, float64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_F64_ReadAndGetTimestampUs(uint16_t index, float64_t * pOutValue,  uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfChanged(uint16_t index, float64_t * pReferenceValue, float64_t * pOutValue);
+eParameterDescriptorStatus fParameterList_F64_ReadIfChangedAndGetTimestampUs(uint16_t index, float64_t * pReferenceValue, float64_t * pOutValue, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsNewerThanTimestampUs(uint16_t index, float64_t * pOutValue, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsNewerThanTimestampUsAndGetTimestampUs(uint16_t index, float64_t * pOutValue, uint64_t timestampUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsUpdatedWithinUs(uint16_t index, float64_t * pOutValue, uint64_t durationUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsUpdatedWithinUsAndGetTimestampUs(uint16_t index, float64_t * pOutValue, uint64_t durationUs, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsNewForId(uint16_t index, float64_t * pOutValue, eParameterDescriptorUserId userId);
+eParameterDescriptorStatus fParameterList_F64_ReadIfIsNewForIdAndGetTimestamp(uint16_t index, float64_t * pOutValue, eParameterDescriptorUserId userId, uint64_t *pOutTimestampUs);
+eParameterDescriptorStatus fParameterList_F64_Write(uint16_t index, float64_t value);
+eParameterDescriptorStatus fParameterList_F64_WriteWithTimestampUs(uint16_t index, float64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F64_WriteIfChanged(uint16_t index, float64_t value);
+eParameterDescriptorStatus fParameterList_F64_WriteIfChangedWithTimestampUs(uint16_t index, float64_t value, uint64_t timestampUs);
+eParameterDescriptorStatus fParameterList_F64_WriteAndNotify(uint16_t index, float64_t value);
+eParameterDescriptorStatus fParameterList_F64_HasBeenWrittenSoFar(uint16_t index, bool_t *pOutHasBeenWritten);
+eParameterDescriptorStatus fParameterList_F64_GetTimestamp(uint16_t index, uint64_t * pOutTsUs);
 
 /* Exported variables ------------------------------------------------------- */
 
