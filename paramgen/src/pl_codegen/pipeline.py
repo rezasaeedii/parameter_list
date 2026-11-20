@@ -18,12 +18,12 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from .codegen.c_style import CStyle
 from .codegen.files import apply_fixed_tags, builders_for
 from .codegen.files.file_builder import GENERATED_MARKER
-from .config import FORMAT_PARAM_TABLE, Config
+from .config import FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config
 from .errors import (CodeGeneratorError, DiagnosticCollector, Severity,
                      SourceLocation)
 from .layout.tag_offset import build_offset_map
@@ -52,6 +52,7 @@ class PipelineResult:
     #: Every parameter sublist this run read, in build order.  ``model_file``
     #: is only the first of them.
     model_files: List[Path] = field(default_factory=list)
+    identical_counts: Dict[str, int] = field(default_factory=dict)
 
 
 #: "work out the previous build yourself" - see Pipeline.generate
@@ -86,7 +87,7 @@ class Pipeline:
             parts.append((path, part))
         # The one merge the editor uses too - it is also where a structure type
         # two lists declare, or a list using another list's type, is noticed.
-        merged = merge_lists(parts)
+        merged = merge_lists(parts, share_identical=self._config.output.format == FORMAT_SMART_DATA)
 
         if len(paths) > 1:
             self._logger.info("  merged %d sublist(s) into one parameter list",
@@ -108,6 +109,8 @@ class Pipeline:
         """
         # Again, for a model that did not come through load_model; doing it
         # twice changes nothing.
+        if self._config.output.format == FORMAT_SMART_DATA:
+            model = model.for_smart_data()
         apply_fixed_tags(model, self._config)
         if not Validator(self._config).validate(model, diagnostics):
             return PipelineResult(False, diagnostics)
@@ -157,7 +160,8 @@ class Pipeline:
         self._report_abandoned_copies(generated, diagnostics)
 
         return PipelineResult(True, diagnostics, self._config.inputs.model_file,
-                              generated, len(model.flatten()), drift)
+                              generated, len(model.flatten()), drift,
+                              identical_counts=model.identical_counts or {})
 
     def _report_abandoned_copies(self, generated: List[Path],
                                  diagnostics: DiagnosticCollector) -> None:

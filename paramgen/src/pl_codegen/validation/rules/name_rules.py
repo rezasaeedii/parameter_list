@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List
 
+from ...config import FORMAT_SMART_DATA
 from ...errors import DiagnosticCollector
 from ...model.parameter import Parameter
 from ...model.parameter_list import ParameterList
@@ -52,7 +53,7 @@ class NameUniquenessRule(ValidationRule):
     """
 
     rule_id = "NAME_UNIQUE"
-    description = "Names must be unique inside their parent (and at the top level)."
+    description = "Fields have unique names. Repeated top-level declarations must be identical."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         self._check_level(model.parameters, "the parameter list", diagnostics)
@@ -61,8 +62,7 @@ class NameUniquenessRule(ValidationRule):
                 self._check_level(parameter.children, f"struct '{parameter.name}'",
                                   diagnostics)
 
-    @staticmethod
-    def _check_level(nodes: List[Parameter], where: str,
+    def _check_level(self, nodes: List[Parameter], where: str,
                      diagnostics: DiagnosticCollector) -> None:
         seen: Dict[str, List[Parameter]] = {}
         for node in nodes:
@@ -83,9 +83,11 @@ class NameUniquenessRule(ValidationRule):
                     f"Name '{name}' is used {len(duplicates)} times in {where}; "
                     f"this one is in {files[index]}.",
                     node.source,
-                    hint=f"The other one(s) are in {', '.join(others)}. "
-                         f"Rename one of them - the name becomes a C identifier, "
-                         f"and the sublists are merged into a single table.")
+                    hint=f"The other one(s) are in {', '.join(others)}. " +
+                         ("Make every parameter field identical to share one generated entry, "
+                          "or give the parameters different names."
+                          if where == "the parameter list" and self.config.output.format == FORMAT_SMART_DATA
+                          else "Give each entry at this level a different name."))
 
 
 class IndexMacroCollisionRule(ValidationRule):

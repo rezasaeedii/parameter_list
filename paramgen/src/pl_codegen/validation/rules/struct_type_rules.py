@@ -204,18 +204,10 @@ class StructTypeCycleRule(ValidationRule):
 
 
 class StructTypeClashRule(ValidationRule):
-    """One structure type name, declared by more than one parameter list.
-
-    A type belongs to the list that declares it.  Two lists declaring one name
-    is an error even when both say the same thing: the merged types file and
-    the C typedef made from it can hold one of them only.  It used to be
-    accepted then, as "one shared type" - and a list could be reshaped by the
-    other list's declaration without either of them being open.
-    """
+    """Clashing local declarations left after resolving shared Smart Data parameters."""
 
     rule_id = "STRUCT_TYPE_CLASH"
-    description = ("A structure type belongs to one parameter sublist; two sublists "
-                   "may not declare one name.")
+    description = "Each structure type must have an unambiguous declaration in the build."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         for name in model.type_clashes:
@@ -227,7 +219,7 @@ class StructTypeClashRule(ValidationRule):
             diagnostics.error(
                 "TYP016",
                 f"Structure type '{name}' is declared by more than one parameter "
-                f"sublist: {shown}. A structure type belongs to one sublist only.",
+                f"sublist ({shown}) with conflicting type ownership.",
                 SourceLocation(file=owners[-1] if owners else None, struct_type=name),
                 hint=f"Rename '{name}' in every sublist but one ('Structure types…' "
                      f"in each sublist) - or, in a sublist where nothing uses it, "

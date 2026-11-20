@@ -107,12 +107,11 @@ class EnumTypeRule(ValidationRule):
 
         # one enumeration, declared by two sublists
         for name, files in model.enum_owners.items():
-            if len(files) > 1:
+            if len(files) > 1 and name not in model.shared_enums:
                 diagnostics.error(
                     "ENUM009",
-                    f"Enumeration '{name}' is declared by more than one parameter sublist: "
-                    f"{', '.join(_shown(item) for item in files)}. An enumeration belongs "
-                    f"to one sublist only.",
+                    f"Enumeration '{name}' has conflicting declarations in "
+                    f"{', '.join(_shown(item) for item in files)}.",
                     SourceLocation(file=files[-1]),
                     hint=f"Rename '{name}' in every sublist but one ('Enum types…'), or "
                          f"delete it where nothing uses it.")

@@ -45,6 +45,8 @@ const api = {
     return this.call("add_structure", { name, type, fields: fields || null });
   },
   duplicate(path)            { return this.call("duplicate", { path }); },
+  copyParameter(path)        { return this.call("copy_parameter", { path }); },
+  pasteParameter()           { return this.call("paste_parameter"); },
   remove(path)               { return this.call("delete", { path }); },
   move(path, offset)         { return this.call("move", { path, offset }); },
   update(path, changes)      { return this.call("update", { path, changes }); },

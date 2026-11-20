@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import itertools
 import os
 import re
 import shutil
@@ -19,17 +18,17 @@ from typing import Dict, Iterator, List, Optional, Tuple
 from pl_codegen.choices import load_choices, parse_numbered, save_choices
 from pl_codegen.codegen.files import apply_fixed_tags, fixed_tags
 from pl_codegen.codegen.files.param_table_h import ADDRESS_MAX, READ_ONLY_TAGS, system_of
-from pl_codegen.config import FORMAT_PARAM_TABLE, Config, relative_to_root
-from pl_codegen.errors import CodeGeneratorError, DiagnosticCollector, Severity
+from pl_codegen.config import FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config, relative_to_root
+from pl_codegen.errors import CodeGeneratorError, DiagnosticCollector, Severity, SourceLocation
 from pl_codegen.layout.tag_offset import reserved_log_ids
 from pl_codegen.model.defines import (COLUMN_SYSTEM_NAMES, COLUMN_TYPES, GENERATED_DEFINES,
                                       Defines)
 from pl_codegen.model.enum_type import (DEFAULT_BASE_TYPE, ENUM_BASE_TYPES, EnumType,
                                        EnumValue, fit_limits)
-from pl_codegen.model.parameter import Parameter, ParameterKind, element_key
+from pl_codegen.model.parameter import Parameter, ParameterKind, element_key, text_by_row
 from pl_codegen.model.parameter_list import PATH_SEPARATOR, ParameterList, merge_lists
-from pl_codegen.model.struct_sync import apply_types
-from pl_codegen.model.struct_type import StructField, StructType
+from pl_codegen.model.struct_sync import apply_types, types_used_by
+from pl_codegen.model.struct_type import StructField, StructType, StructTypeLibrary
 from pl_codegen.model.types import resolve_value_type
 from pl_codegen.naming import is_reserved_keyword, is_valid_c_identifier, strip_array_indices
 from pl_codegen.xml_model.types_xml import (LEGACY_TYPES_SUFFIX, TYPES_SUFFIX,
@@ -127,6 +126,7 @@ class Document:
         self.load_problems: List[Dict[str, object]] = []
         self._undo: List[Tuple[str, ParameterList]] = []
         self._redo: List[Tuple[str, ParameterList]] = []
+        self._copied_parameter: Optional[Tuple[Path, Parameter, StructTypeLibrary]] = None
 
     # -- loading and saving ------------------------------------------------
     def reread_project(self) -> Optional[str]:
@@ -395,14 +395,36 @@ class Document:
 
     # -- finding nodes ------------------------------------------------------
     def find(self, path: str) -> Optional[Parameter]:
-        return self.model.find(path) if path else None
+        if not path.startswith("@"):
+            return self.model.find(path) if path else None
+        roots, plain = self._edit_scope(path)
+        return ParameterList(parameters=roots).find(plain) if plain else None
+
+    def _edit_scope(self, path: str) -> Tuple[List[Parameter], str]:
+        """An optional row position disambiguates repeated names in one XML file."""
+        match = re.match(r"^@(\d+)/", path)
+        if match is None:
+            return self.model.parameters, path
+        index = int(match.group(1))
+        return self.model.parameters[index:index + 1], path[match.end():]
+
+    @staticmethod
+    def edit_prefixes(parameters: List[Parameter]) -> Iterator[str]:
+        seen = set()
+        for index, node in enumerate(parameters):
+            yield f"@{index}/" if node.name in seen else ""
+            seen.add(node.name)
+
+    def _edit_path(self, node: Parameter) -> str:
+        return next(prefix + node.name for prefix, member in zip(
+            self.edit_prefixes(self.model.parameters), self.model.parameters) if member is node)
 
     def parent_of(self, path: str) -> Tuple[Optional[Parameter], List[Parameter]]:
         """Return ``(parent node or None, the list the node lives in)``."""
         parts = path.split(PATH_SEPARATOR)
         if len(parts) == 1:
             return None, self.model.parameters
-        parent = self.model.find(PATH_SEPARATOR.join(parts[:-1]))
+        parent = self.find(PATH_SEPARATOR.join(parts[:-1]))
         return parent, parent.children if parent else self.model.parameters
 
     # -- editing ------------------------------------------------------------
@@ -485,9 +507,57 @@ class Document:
         # A fixed table address belongs to one row: the copy is placed by the
         # firmware until somebody gives it an address of its own.
         clone.address = 0
-        siblings.insert(siblings.index(node) + 1, clone)
+        index = next(i for i, member in enumerate(siblings) if member is node)
+        siblings.insert(index + 1, clone)
         prefix = path.rsplit(PATH_SEPARATOR, 1)[0] if PATH_SEPARATOR in path else ""
         return f"{prefix}{PATH_SEPARATOR}{clone.name}" if prefix else clone.name
+
+    def copy_parameter(self, path: str) -> None:
+        """Keep a snapshot while the user switches sublists in this project."""
+        self._require_a_list()
+        if self.config.output.format != FORMAT_SMART_DATA:
+            raise ValueError("Copy between sublists is available in Smart Data projects.")
+        node = self.find(path)
+        if node is None or PATH_SEPARATOR in path:
+            raise ValueError("Select a top-level parameter to copy.")
+        required = types_used_by([node], self.model.struct_types)
+        for member in node.walk():
+            if member.is_struct and required.get(member.value_type_name) is None:
+                raise ValueError(f"'{member.name}' needs a structure type declared in this sublist.")
+            if member.enum_type_name and required.get_enum(member.enum_type_name) is None:
+                raise ValueError(f"This sublist does not declare enumeration '{member.enum_type_name}'.")
+        self._copied_parameter = (self.path, copy.deepcopy(node), required)
+
+    @property
+    def paste_name(self) -> str:
+        if (self._copied_parameter and self.path is not None
+                and self.config.output.format == FORMAT_SMART_DATA):
+            origin, node, _ = self._copied_parameter
+            if not _same_file(origin, self.path):
+                return node.name
+        return ""
+
+    def paste_parameter(self) -> Tuple[str, bool]:
+        """Add an exact copy as one undoable edit of the open destination."""
+        if not self.paste_name:
+            raise ValueError("Copy a parameter, then open the destination sublist.")
+        _, copied, required = self._copied_parameter
+        target = self.model.struct_types
+        for declaration in [*required.all(), *required.enums()]:
+            existing_types = (target.get(declaration.name), target.get_enum(declaration.name))
+            if any(found is not None and found != declaration for found in existing_types):
+                raise ValueError(f"Type '{declaration.name}' has a different definition in this sublist.")
+        existing = [p for p in self.model if p.name == copied.name]
+        if any(p.definition() != copied.definition() for p in existing):
+            raise ValueError(f"'{copied.name}' already has a different definition in this sublist.")
+        with self._change("paste parameter"):
+            target.merge(required)
+            if not existing:
+                clone = copy.deepcopy(copied)
+                for node in clone.walk():
+                    node.source = SourceLocation(file=str(self.path))
+                self.model.add(clone)
+        return copied.name, not existing
 
     def delete(self, path: str) -> bool:
         """Delete the node at *path* - and never its structure type.
@@ -506,7 +576,7 @@ class Document:
         parent, siblings = self.parent_of(path)
         self._refuse_reshaping(parent, "deleted from")
         with self._change("delete"):
-            siblings.remove(node)
+            del siblings[next(i for i, member in enumerate(siblings) if member is node)]
         return True
 
     def move(self, path: str, offset: int) -> Optional[str]:
@@ -515,14 +585,14 @@ class Document:
             return None
         parent, siblings = self.parent_of(path)
         self._refuse_reshaping(parent, "moved in")
-        index = siblings.index(node)
+        index = next(i for i, member in enumerate(siblings) if member is node)
         target = index + offset
         if not 0 <= target < len(siblings):
             return None
         self.snapshot("move")
         siblings.pop(index)
         siblings.insert(target, node)
-        return path
+        return self._edit_path(node) if parent is None else path
 
     #: "Speed[3]", "Wheels[1]" - one part of a path, with the element it names.
     _ELEMENT = re.compile(r"(.+?)\[(\d+)\]")
@@ -562,9 +632,14 @@ class Document:
         # before the refusal, add an undo step for nothing and mark the list
         # modified.
         with self._change("edit"):
-            if indices:
-                return self._apply_to_one_value(path, node, indices, changes)
-            return self._apply_update(path, node, changes)
+            old_name = node.name
+            edited = (self._apply_to_one_value(path, node, indices, changes) if indices
+                      else self._apply_update(path, node, changes))
+            if old_name != node.name:
+                self._check_renamed_node(path, node)
+                if PATH_SEPARATOR not in path:
+                    return _as_written(self._edit_path(node), path)
+            return edited
 
     def _apply_to_one_value(self, path: str, node: Parameter,
                             indices: Tuple[int, ...],
@@ -635,7 +710,7 @@ class Document:
         when the path names no node.
         """
         chain: List[Tuple[Parameter, Tuple[int, ...]]] = []
-        nodes = self.model.parameters
+        nodes, path = self._edit_scope(path)
         indices: Tuple[int, ...] = ()
         for part in path.split(PATH_SEPARATOR):
             found = self._ELEMENT.fullmatch(part)
@@ -687,15 +762,10 @@ class Document:
         exactly what it read before, so nothing generated changes.
         """
         def walk(node: Parameter, sizes: List[int]) -> None:
-            if sizes:
-                for field_name, rows in (("user_name", node.element_user_names),
-                                         ("description", node.element_descriptions)):
-                    text = getattr(node, field_name)
-                    if not (text or "").strip():
-                        continue
-                    for element in itertools.product(*(range(size) for size in sizes)):
-                        rows.setdefault(element_key(element), text)
-                    setattr(node, field_name, None)
+            node.user_name, node.element_user_names = text_by_row(
+                node.user_name, node.element_user_names, sizes)
+            node.description, node.element_descriptions = text_by_row(
+                node.description, node.element_descriptions, sizes)
             inside = sizes + ([node.array_size] if node.array_size > 1 else [])
             for child in node.children:
                 walk(child, inside)
@@ -742,8 +812,11 @@ class Document:
 
     def _offset_in_the_block(self, root_name: str, path: str) -> Optional[int]:
         """How many values of that entry come before *path*, or None if it has none."""
-        block = [leaf for leaf in self.model.flatten()
-                 if strip_array_indices(leaf.name).split(PATH_SEPARATOR)[0] == root_name]
+        root = self.find(root_name)
+        if root is None:
+            return None
+        _, path = self._edit_scope(path)
+        block = ParameterList(parameters=[root]).flatten()
         for offset, leaf in enumerate(block):
             if leaf.name == path:
                 return offset
@@ -803,7 +876,6 @@ class Document:
         if "name" in changes:
             name = str(changes.pop("name") or "").strip()
             _reject_path_characters(name)
-            self._reject_duplicate_name(path, node, name)
             if name and name != node.name:
                 node.name = name
                 prefix = path.rsplit(PATH_SEPARATOR, 1)[0] if PATH_SEPARATOR in path else ""
@@ -934,28 +1006,15 @@ class Document:
             elif isinstance(value, float) and value.is_integer():
                 setattr(node, key, int(value))
 
-    def _reject_duplicate_name(self, path: str, node: Parameter, name: str) -> None:
-        """Refuse a name another node at the same level already has.
-
-        A node is addressed by its dotted path, so two siblings sharing a name
-        share a path - and every lookup then finds the first of the two.  The
-        validator did report the clash, but by then delete, move and edit were
-        all acting on the wrong node: renaming a new parameter to match an
-        existing one and then deleting it took the ORIGINAL away, with nothing
-        on screen to say so.
-
-        Uniqueness is therefore enforced where the name is typed, not where the
-        model is checked.
-        """
-        if not name or name == node.name:
-            return
-        _parent, siblings = self.parent_of(path)
+    def _check_renamed_node(self, path: str, node: Parameter) -> None:
+        """Only identical top-level declarations may share a name."""
+        parent, siblings = self.parent_of(path)
         for other in siblings:
-            if other is not node and other.name == name:
+            if other is not node and other.name == node.name and (
+                    self.config.output.format != FORMAT_SMART_DATA or parent is not None
+                    or other.definition() != node.definition()):
                 raise ValueError(
-                    f"'{name}' is already used here. Two parameters at the same "
-                    f"level cannot share a name - they would have the same path, "
-                    f"and the editor could no longer tell them apart."
+                    f"'{node.name}' is already used here. Choose a different name."
                 )
 
     @staticmethod
@@ -1264,23 +1323,20 @@ class Document:
         # an unknown tag, a field carrying a type it should not.  It is not a
         # reason to refuse the file, but the dialog shows it.
         notes = [item["message"] for item in diagnostics.to_list()][:5]
-        # ... and so is a structure type this build already has: a type belongs
-        # to one list, so once added that is an error (TYP016) until one of
-        # the two is renamed - better said before OK than found after it.
-        if not in_build:
-            taken = []
-            for name in model.struct_types.names():
-                owner = self._list_defining_type(name)
-                if (not owner and self.path is not None and name in self.model.struct_types
-                        and not _same_file(candidate, self.path)):
-                    owner = self.path.stem
-                if owner:
-                    taken.append(f"'{name}' (also in {owner})")
-            if taken:
-                notes.insert(0, f"Its structure type(s) {', '.join(taken)} already "
-                                f"exist in this project. A structure type belongs to "
-                                f"one sublist, so after adding it, rename one of each "
-                                f"pair.")
+        if not in_build and model.struct_types.names():
+            # Use the build's ownership check so a matching shared parameter
+            # does not prompt the user to rename a required type on import.
+            try:
+                parts = [(path, part) for path, part in self.merged_parts()
+                         if not _same_file(path, candidate)]
+                preview = merge_lists(parts + [(candidate, model)],
+                                      share_identical=self.config.output.format == FORMAT_SMART_DATA)
+                clashes = [name for name in model.struct_types.names() if name in preview.type_clashes]
+                if clashes:
+                    notes.insert(0, f"Structure declarations conflict for {', '.join(clashes)}. "
+                                    f"Rename one declaration of each type.")
+            except CodeGeneratorError as error:
+                notes.append(str(error))
         return {
             "ok": True,
             "inBuild": in_build,
@@ -2054,7 +2110,6 @@ class Document:
                     f"'{name}' is not a valid C identifier. A structure becomes a C "
                     f"variable, so use letters, digits and '_', and do not start "
                     f"with a digit.")
-            self._reject_duplicate_name(name, Parameter(name=""), name)
         else:
             name = _unique_name("NewStruct", self.model.parameters)
 
@@ -2083,7 +2138,8 @@ class Document:
             node.tags.update(fixed_tags(self.config))
             self.model.parameters.append(node)
             self._give_type(node, struct_type)
-        return name
+            self._check_renamed_node(name, node)
+        return self._edit_path(node)
 
     def _resync(self) -> None:
         """Make every structure in the open list match its type again.
@@ -2188,15 +2244,16 @@ class Document:
         and the rest after would give the right *set* and the wrong *numbers*.
         """
         parts = self.merged_parts(diagnostics)
+        smart = self.config.output.format == FORMAT_SMART_DATA
         if not parts:
             # Supply any missing defaults on a copy of the open list.
-            if not fixed_tags(self.config):
+            if not smart:
                 return self.model
-            return apply_fixed_tags(copy.deepcopy(self.model), self.config)
+            return apply_fixed_tags(copy.deepcopy(self.model).for_smart_data(), self.config)
         # The generator's own merge, so both see the same clashes: which list
         # declares which structure type is only known while they are apart.
         # Every part is already a copy, ready for the build defaults.
-        return apply_fixed_tags(merge_lists(parts), self.config)
+        return apply_fixed_tags(merge_lists(parts, share_identical=smart), self.config)
 
     def merged_parts(self, diagnostics: Optional[DiagnosticCollector] = None
                      ) -> List[Tuple[Path, ParameterList]]:
@@ -2307,6 +2364,7 @@ class Document:
             "message": "" if result.success else _refusal(diagnostics),
             "files": [str(path) for path in result.generated_files],
             "count": result.parameter_count,
+            "identicalParameters": result.identical_counts,
             "saved": str(saved) if saved else "",
             "modules": [str(path) for path in self.config.inputs.model_files],
             "diagnostics": diagnostics.to_list(),
