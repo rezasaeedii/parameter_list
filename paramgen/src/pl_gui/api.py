@@ -216,9 +216,7 @@ class Api:
                 for spec in TAG_REGISTRY
                 for meaning in [document.config.tag_descriptions.get(spec.tag_id, "")]
             ],
-            # The tags this project's format writes the same into every
-            # parameter - {"ParamMode": "PARAM_MODE_NONE"} in a smart-data
-            # project - which the form shows read-only.
+            # Keys mark read-only fields. Values are their creation defaults.
             "fixedTags": fixed_tags(document.config),
             # The log id is described separately because it is not a tag: it has
             # no offset area and it is a plain uint16_t in the descriptor, so
@@ -878,17 +876,15 @@ def _node(parameter: Parameter, path: str,
     Samples of Wheels[1], ``()`` at the top - the User Name and the
     description the rows above it give it there.
 
-    *fixed* is the tags the project's format writes into every parameter,
-    whatever the list says: the grid and the form show those, because they are
-    what the generated code gets.  The list keeps its own.
+    *fixed* supplies a default for read-only tags absent from an older list.
     """
     is_field = bool(owner)
     effective = dict(inherited) if is_field else {
         key: value for key, value in parameter.tags.items() if value is not None}
     shown_tags = {spec.tag_id: parameter.tags.get(spec.tag_id) for spec in TAG_REGISTRY}
     if not is_field and fixed:
-        effective.update(fixed)
-        shown_tags.update(fixed)
+        for tag_id, default in fixed.items():
+            shown_tags[tag_id] = effective.setdefault(tag_id, default)
     effective_type = inherited_type if is_field else parameter.param_type
     rows, inside = _row_texts(parameter, above if above is not None else {(): ("", "")})
     # the declaration's row, for the form of a declaration: what it reads from

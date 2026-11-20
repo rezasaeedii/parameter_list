@@ -43,12 +43,14 @@ SUITES = [
     ("the editor", "tests/run_editor_test.py"),
     ("every project setting", "tests/run_settings_test.py"),
     ("the project settings dialog", "tests/run_project_settings_test.py"),
+    ("project APIs and entry points", "tests/run_project_api_test.py"),
     ("the documentation", "tests/run_docs_test.py"),
     ("setting the version", "tests/run_version_test.py"),
     ("structure types", "tests/run_struct_test.py"),
     ("enumerations", "tests/run_enum_test.py"),
     ("the parameter-table format", "tests/run_paramtable_test.py"),
     ("the offline package", "tests/run_package_test.py"),
+    ("smart-data and descriptor APIs", "tests/run_runtime_test.py"),
     ("generated code compiles and runs", "tests/run_compile_test.py"),
 ]
 

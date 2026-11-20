@@ -569,6 +569,29 @@ def test_the_same_list_in_both_formats(work):
          f"the same file is an error in param_table: {codes(old)}")
 
 
+def test_table_modes_reach_smart_data(work):
+    table, api, _ = new_project(work, "table")
+    modes = {"PR_READ": "PARAM_MODE_READ_ONLY", "PR_CAL": "PARAM_MODE_CALIB",
+             "PR_NONE": "PARAM_MODE_NONE"}
+    for name, mode in modes.items():
+        add(api, table, name, tags={"ParamMode": mode})
+    shared = table.save()
+    original = shared.read_bytes()
+
+    smart, smart_api, root = new_project(work, "smart", lists=("main",),
+                                         output_format="smart_data", code_directory="cg")
+    result = smart_api.add_existing_list({"path": str(shared)})
+    true(result["ok"], f"import the parameter-table sublist: {result}")
+    imported = pathlib.Path(result["path"])
+    result = smart.generate()
+    true(result["success"], f"build the smart-data project: {result['message']}")
+    source = (root / "cg" / "cg_parameter_list.c").read_text(encoding="utf-8")
+    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint32_t\)(\w+),', source)
+    equal(dict(rows), modes, "the C descriptor of each imported row")
+    equal(shared.read_bytes(), original, "the parameter-table source XML")
+    equal(imported.read_bytes(), original, "the XML copied into the smart-data project")
+
+
 def cells_of(line: str):
     """The thirteen arguments of one ADD_PARAM line, quotes respected.
 
@@ -1214,8 +1237,7 @@ def test_none_is_the_first_mode(work):
     """PARAM_MODE_NONE is a mode of its own, first in the shipped list.  (Asked for.)
 
     It is written with the number the list gives it - ``-1`` in the shipped
-    one.  A parameter table still lets a parameter have any mode - only a
-    smart-data project fixes it.
+    one. A parameter table lets the user edit the mode of each row.
     """
     equal(default_choices()["paramModes"][0], "PARAM_MODE_NONE", "first in the shipped list")
 
@@ -1335,6 +1357,7 @@ CASES = [
     ("the file name names the system", test_the_file_name_names_the_system),
     ("the output lands where it is told", test_the_output_lands_where_it_is_told),
     ("the same list in both formats", test_the_same_list_in_both_formats),
+    ("parameter-table modes reach smart data", test_table_modes_reach_smart_data),
     ("the file it replaces, rebuilt", test_the_file_it_replaces),
     ("reordering the lists moves nothing", test_reordering_the_lists_moves_nothing),
     ("a sublist counts from zero", test_a_sublist_counts_from_zero),

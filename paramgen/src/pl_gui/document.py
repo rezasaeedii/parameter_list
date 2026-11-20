@@ -436,8 +436,7 @@ class Document:
             system = self._list_system()
             if system is not None:
                 node.tags["SystemName"] = system
-            # and what the format writes into every parameter is what a new one
-            # is saved with - PARAM_MODE_NONE in a smart-data project
+            # A newly created smart-data parameter starts at PARAM_MODE_NONE.
             node.tags.update(fixed_tags(self.config))
         siblings.append(node)
         return f"{prefix}{PATH_SEPARATOR}{node.name}" if prefix else node.name
@@ -820,10 +819,8 @@ class Document:
             # shared: a smart-data project opening the same file decides the
             # sub-system by that tag.  So in this format it keeps what it had.
             # (Reset proof and the logging tags are the form's to set.)
-            # A smart-data project does the same with the access mode: it
-            # writes PARAM_MODE_NONE for every parameter, the form shows that
-            # read-only, and the sublist keeps its own value - a parameter-
-            # table project building the same list uses it.
+            # In smart data the access mode is read-only. Keep the stored
+            # value even when an older client sends a different mode.
             kept = list(fixed_tags(self.config))
             if self.config.output.format == FORMAT_PARAM_TABLE:
                 kept += READ_ONLY_TAGS
@@ -2192,15 +2189,13 @@ class Document:
         """
         parts = self.merged_parts(diagnostics)
         if not parts:
-            # with nothing merged this is the open list itself, so the tags the
-            # format fixes go onto a copy - the list keeps its own values
+            # Supply any missing defaults on a copy of the open list.
             if not fixed_tags(self.config):
                 return self.model
             return apply_fixed_tags(copy.deepcopy(self.model), self.config)
         # The generator's own merge, so both see the same clashes: which list
         # declares which structure type is only known while they are apart.
-        # Every part is already a copy, so the fixed tags can go on as the
-        # generator puts them on.
+        # Every part is already a copy, ready for the build defaults.
         return apply_fixed_tags(merge_lists(parts), self.config)
 
     def merged_parts(self, diagnostics: Optional[DiagnosticCollector] = None

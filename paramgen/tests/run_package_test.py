@@ -546,13 +546,22 @@ def test_the_setup_compiles(folder):
                  "paramgen/docs/parameter_list_developer_manual_fa.pdf"):
         (source / name).parent.mkdir(parents=True, exist_ok=True)
         (source / name).write_bytes(b"stand-in")
-    answer = subprocess.run([str(iscc), "/Q", "/DAppVersion=09.08.07", "/DVersionNumbers=9.8.7.0",
+    version = "09.08.07"
+    answer = subprocess.run([str(iscc), "/Q", f"/DAppVersion={version}", "/DVersionNumbers=9.8.7.0",
                              f"/DSourceDir={source}", f"/DOutputDir={folder}",
                              str(PACKAGING / "paramgen.iss")],
                             capture_output=True, text=True, cwd=PACKAGING)
-    setup = folder / "ParamGen-Setup-09.08.07.exe"
+    setup = folder / f"ParamGen-Setup-{version}.exe"
     if answer.returncode != 0 or not setup.is_file():
         return False, (answer.stdout + answer.stderr)[-400:]
+    # Read both version strings as Windows Explorer does, including the leading zeros.
+    info = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+         "$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:PARAMGEN_TEST_SETUP); "
+         "$v.FileVersion.Trim(); $v.ProductVersion.Trim()"],
+        env={**os.environ, "PARAMGEN_TEST_SETUP": str(setup)}, capture_output=True, text=True)
+    if info.returncode or info.stdout.split() != [version, version]:
+        return False, f"Expected file and product versions {version}: {(info.stdout + info.stderr).strip()}"
     return True, f"{setup.name}, {setup.stat().st_size // 1024} KB"
 
 

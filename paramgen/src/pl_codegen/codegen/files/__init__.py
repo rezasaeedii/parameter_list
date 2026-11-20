@@ -9,8 +9,8 @@ Adding a new output file: write a module here and list its class in
 
 There are two sets of them, because there are two output formats.  Which set a
 run uses is the project's to say, and :func:`builders_for` is where that is
-decided - once, from the configuration, rather than in every caller.  The tags
-a format writes the same into every parameter are decided here too:
+decided - once, from the configuration, rather than in every caller. The defaults
+for tags the editor shows read-only in each format are also defined here:
 :func:`fixed_tags`.
 """
 
@@ -61,32 +61,24 @@ def builders_for(config: Config) -> List[Type[FileBuilder]]:
     return list(SMART_DATA_BUILDERS)
 
 
-#: Tags the ``smart_data`` format writes the same into every parameter, so a
-#: parameter cannot choose them: the access mode is PARAM_MODE_NONE there
-#: (asked for).  The sublist keeps whatever it says - the same list may be
-#: built by a parameter-table project, where the mode is a real column of
-#: ADD_PARAM - and the value here replaces it only in memory, on the way into
-#: validation and code generation.  The editor shows it read-only.
+#: Defaults for read-only tags. A sublist shared with a parameter-table
+#: project can already have an access mode on each declaration.
 SMART_DATA_FIXED_TAGS: Dict[str, str] = {"ParamMode": "PARAM_MODE_NONE"}
 
 
 def fixed_tags(config: Config) -> Dict[str, str]:
-    """The tags this project's format fixes, ``{tag id: value}``; empty for none."""
+    """Read-only editor tags and their defaults for new or older model entries."""
     if config.output.format == FORMAT_PARAM_TABLE:
         return {}
     return dict(SMART_DATA_FIXED_TAGS)
 
 
 def apply_fixed_tags(model: ParameterList, config: Config) -> ParameterList:
-    """Write the tags the format fixes into every top level entry of *model*.
-
-    Changes *model* itself and returns it, so give it a copy of anything that
-    is saved: the file must keep its own values.  The top level is enough -
-    a field takes its tags from the entry it is in.
-    """
-    for tag_id, value in fixed_tags(config).items():
+    """Fill missing read-only tags on the build model. Fields inherit the owner's tags."""
+    for tag_id, default in fixed_tags(config).items():
         for parameter in model.parameters:
-            parameter.tags[tag_id] = value
+            if parameter.tags.get(tag_id) is None:
+                parameter.tags[tag_id] = default
     return model
 
 

@@ -33,6 +33,7 @@ from pl_codegen.model.parameter_list import ParameterList, merge_lists
 from pl_codegen.model.struct_migration import adopt_types
 from pl_codegen.model.struct_sync import apply_types  # noqa: E402
 from pl_codegen.model.types import VALUE_TYPES  # noqa: E402
+from pl_codegen.naming import array_size_macro, index_macro
 from pl_codegen.validation.validator import Validator  # noqa: E402
 from pl_codegen.xml_model.xml_reader import read_xml  # noqa: E402
 from pl_codegen.xml_model.xml_writer import write_xml  # noqa: E402
@@ -186,6 +187,10 @@ CASES: List[Dict[str, Any]] = [
      "model": lambda: model(struct("S", field("A"), field("A")))},
     {"name": "macro_collision", "expect": "NAME004",
      "model": lambda: model(value("TestVar"), value("Test_Var"))},
+    {"name": "numeric_macro_collision", "expect": "NAME004",
+     "model": lambda: model(value("REZA34SAEEDI"), value("reza34saeedi"))},
+    {"name": "numeric_names_with_distinct_words", "expect": None,
+     "model": lambda: model(value("reza23po"), value("reza23Po"))},
 
     # ---- structures ------------------------------------------------------
     {"name": "empty_struct", "expect": "STR001",
@@ -401,6 +406,20 @@ def check_messages(config: Config, work_dir: Path) -> int:
     verdict("every error says what to do", not silent,
             f"{', '.join(sorted(set(silent))) or 'all have a hint'}")
 
+    for name, macro in [
+        ("REZASAEEDI", "REZASAEEDI"), ("rezaS", "REZA_S"),
+        ("reza23po", "REZA23PO"), ("reza23Po", "REZA23_PO"),
+        ("REZA34SAEEDI", "REZA34SAEEDI"), ("USB2CAN_2A", "USB2CAN_2A"),
+        ("i2cBus", "I2C_BUS"), ("XMLReader2", "XML_READER2"),
+        ("REZA34SAEEDI[12].myField[2]", "REZA34SAEEDI_12_MY_FIELD_2"),
+        ("myField[0].REZA34SAEEDI", "MY_FIELD_0_REZA34SAEEDI"),
+    ]:
+        verdict(f"index of {name}", index_macro(name, "P_") == "P_" + macro,
+                "index with the configured prefix")
+    verdict("shared array-size macro with numeric names",
+            array_size_macro("myField[12].REZA34SAEEDI", "P_") ==
+            "P_MY_FIELD_REZA34SAEEDI_ARRAY_SIZE", "element indices are removed")
+
     # -- one report per declaration, not one per element -------------------
     #
     # flatten() is the generator's view - one entry per value - so a rule that
@@ -527,25 +546,35 @@ def check_messages(config: Config, work_dir: Path) -> int:
             "XML018" in {item.code for item in bad.items},
             f"reported: {', '.join(sorted({item.code for item in bad.items})) or '-'}")
 
-    # -- the mode smart data fixes is one missing list entry, not three -----
-    #
-    # A smart-data project writes PARAM_MODE_NONE into every parameter.  On a
-    # machine whose PARAM MODES list does not have it, that is said once, on
-    # the first parameter, with where to add it.
-    fixed = apply_fixed_tags(model(value("First"), value("Second"), value("Third")), config)
+    # Only older declarations missing a mode take the smart-data default.
+    fixed = model(value("First"), value("Second"), value("Third"))
+    del fixed.parameters[0].tags["ParamMode"]
+    fixed.parameters[1].tags["ParamMode"] = None
+    apply_fixed_tags(fixed, config)
+    verdict("missing modes default and stored modes survive",
+            [p.tags["ParamMode"] for p in fixed.parameters] ==
+            ["PARAM_MODE_NONE", "PARAM_MODE_NONE", "PARAM_MODE_USER"],
+            "a missing tag and an empty tag use the creation default")
     found = DiagnosticCollector()
     Validator(config).validate(fixed, found)
     missing = [item for item in found.items if item.code == "TAG003"]
     verdict("a fixed mode not in the list",
             len(missing) == 1 and "Drop-down lists" in (missing[0].hint or "")
             and bool(missing[0].location.parameter or missing[0].location.file),
-            f"{len(missing)} TAG003 for three parameters")
+            f"{len(missing)} TAG003 for two defaulted parameters")
     fixed.defines.add(COLUMN_PARAM_MODES, "PARAM_MODE_NONE")
     found = DiagnosticCollector()
     Validator(config).validate(fixed, found)
     verdict("and none once it is listed",
             not [item for item in found.items if item.severity is Severity.ERROR],
             f"reported: {', '.join(sorted({item.code for item in found.items})) or '-'}")
+    fixed.parameters[2].tags["ParamMode"] = "UNKNOWN_MODE"
+    apply_fixed_tags(fixed, config)
+    found = DiagnosticCollector()
+    Validator(config).validate(fixed, found)
+    verdict("an unlisted stored mode is diagnosed",
+            any(item.code == "TAG003" and "UNKNOWN_MODE" in item.message for item in found.items),
+            "the validator sees the value from the sublist")
 
     return failed
 

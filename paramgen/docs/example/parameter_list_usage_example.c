@@ -99,17 +99,13 @@ eSmartDataStatus fExample_Write(float32_t airspeed) {
  *        fParameterDescriptor_ParameterWriteCompletedCallback() is called with
  *        the descriptor of the value. It is weak: the application defines it
  *        and hears every accepted write (a logger, a telemetry link ...).
- * @note  The table is const and the write function takes a plain pointer. It
- *        only hands the descriptor on to the callback, so the cast is safe.
  *
  * @return eParameterDescriptorStatus ePARAMETER_DESCRIPTOR_OK when it landed,
  *         ePARAMETER_DESCRIPTOR_ERROR_WRITE when the smart data refused it.
  */
 eParameterDescriptorStatus fExample_WriteAndNotify(float32_t airspeed) {
 
-    sParameterDescriptor *pDescriptor = (sParameterDescriptor *)fParameterList_GetByIndex(AIRSPEED);
-
-    return fParameterDescriptor_WriteF32(pDescriptor, airspeed);
+    return fParameterList_F32_WriteAndNotify(AIRSPEED, airspeed);
 }
 
 /**

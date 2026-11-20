@@ -65,6 +65,17 @@ it is relative to the file itself, so the folder can be moved or handed on. Each
 parameter sublist `foo.xml` carries its structure types and enumerations beside it
 in `foo_types.xml`, so a sublist can be taken into another project intact.
 
+In a smart-data project, **ParamMode** is read-only. A new parameter starts at
+`PARAM_MODE_NONE`. An imported parameter keeps its stored mode in the editor
+and in each generated C descriptor, including array elements and structure
+fields. Older XML that omits the mode uses `PARAM_MODE_NONE` for the build.
+In a parameter-table project the mode can be edited on each row.
+
+Index macros preserve uppercase words containing digits (`REZA34SAEEDI`).
+A lowercase name such as `reza23po` becomes `REZA23PO`, while `reza23Po`
+becomes `REZA23_PO`. An array index is a separate component: `reza23po[2]`
+becomes `REZA23PO_2`.
+
 | folder | what is in it |
 |---|---|
 | `bin/` | the entry points — one small file per action |

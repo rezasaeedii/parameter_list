@@ -26,7 +26,8 @@
     "SYS_VNS",
     "SYS_RHS",
     "SYS_AUP",
-    "SYS_RFC"
+    "SYS_RFC",
+    "SYS_NUM"
   ],
   "paramModes": [
     "PARAM_MODE_NONE",
@@ -73,7 +74,8 @@
       "SYS_VNS": 18,
       "SYS_RHS": 19,
       "SYS_AUP": 20,
-      "SYS_RFC": 22
+      "SYS_RFC": 22,
+      "SYS_NUM": 23
     },
     "paramModes": {
       "PARAM_MODE_NONE": -1,

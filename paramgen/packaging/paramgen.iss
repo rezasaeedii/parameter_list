@@ -32,6 +32,7 @@ AppName=ParamGen
 AppVersion={#AppVersion}
 AppVerName=ParamGen {#AppVersion}
 VersionInfoVersion={#VersionNumbers}
+VersionInfoTextVersion={#AppVersion}
 VersionInfoProductName=ParamGen
 VersionInfoDescription=ParamGen setup
 ; for this user, no administrator: {autopf} is %LOCALAPPDATA%\Programs then
