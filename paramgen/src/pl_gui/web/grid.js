@@ -201,6 +201,7 @@ const gridView = {
   /* The values that live at or under one displayed path.  Names are dotted and
      bracketed, so "Motor[0]" owns "Motor[0].Rpm" but not "Motor[01].Rpm". */
   under(all, path) {
+    path = parameterPath(path);
     return all.filter((value) => value.name === path
                               || value.name.startsWith(path + ".")
                               || value.name.startsWith(path + "["));
@@ -261,7 +262,7 @@ const gridView = {
                           : fmtSpan(mine),
         indexTitle: mine.map((v) => v.index).join(", "),
         indexSearch: this.under(all, path).map((v) => v.index).join(" "),
-        name: path,
+        name: parameterPath(path),
         owner,
         /* What this row is called - for a value, what pUserName holds for it.
            A row above values shows the name they read when they have none of
@@ -303,7 +304,7 @@ const gridView = {
        as the declaration plus one row per element; a structure element then
        opens into its own fields, which is what puts the rows in index order. */
     const walk = (node, prefix, depth, parentOwner) => {
-      const path = prefix ? `${prefix}.${node.name}` : node.name;
+      const path = prefix ? `${prefix}.${node.name}` : node.path;
       /* The list this node came from.  Every row drawn for the node itself
          carries it - they used to carry parentOwner, which a top-level entry
          does not have, so the merged view's List column was blank for every
@@ -461,7 +462,7 @@ const gridView = {
         classes.push("selected");
       }
       if (!row.node.effectiveEnable) classes.push("disabled");
-      if (problemPaths.has(row.node.path)) classes.push("has-error");
+      if (problemPaths.has(parameterPath(row.node.path))) classes.push("has-error");
 
       return `<div class="${classes.join(" ")}" data-path="${escapeHtml(row.path)}"
                    data-node="${escapeHtml(row.node.path)}"
@@ -734,6 +735,11 @@ function ownerOf(node, parentOwner) {
 /* The element path of a row - every index in it, in order: "Wheels[1].Samples"
    is "1", "Wheels[1].Samples[5]" is "1.5", a declaration's own row is "".  The
    key its own texts are kept under. */
+/* Repeated names in one file have separate edit paths and one public C name. */
+function parameterPath(path) {
+  return String(path || "").replace(/^@\d+\//, "");
+}
+
 function rowKey(path) {
   return [...String(path || "").matchAll(/\[(\d+)\]/g)].map((found) => found[1]).join(".");
 }

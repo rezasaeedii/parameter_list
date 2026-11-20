@@ -60,7 +60,7 @@ const editorView = {
          : `Array — ${this.value.path}`)
       : node.kind === "struct"
       ? `Structure — ${node.name}` : `Parameter — ${node.name}`;
-    this.pathElement.textContent = this.value ? this.value.path : node.path;
+    this.pathElement.textContent = this.value ? this.value.path : parameterPath(node.path);
 
     /* A form is not rebuilt under the hands of whoever is typing in it.
        Every edit redraws the screen from the model, and that redraw arrives a
@@ -93,7 +93,7 @@ const editorView = {
      it that has none of its own, and nothing else.  (Asked for.)  Everything
      else on the form is the declaration's. */
   valueShown(node, selected) {
-    const path = String(selected || "");
+    const path = parameterPath(selected);
     if (!path.includes("[")) return null;
 
     const key = rowKey(path);

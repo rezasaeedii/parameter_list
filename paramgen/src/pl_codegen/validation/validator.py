@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List
 
-from ..config import Config
+from ..config import FORMAT_SMART_DATA, Config
 from ..errors import DiagnosticCollector, SourceLocation
 from ..model.parameter_list import ParameterList
 from .rules import ALL_RULES, ValidationRule
@@ -23,6 +23,8 @@ class Validator:
 
     def validate(self, model: ParameterList, diagnostics: DiagnosticCollector) -> bool:
         """Run all rules; return ``True`` when code generation may continue."""
+        if self._config.output.format == FORMAT_SMART_DATA:
+            model = model.for_smart_data()
         model.assign_paths()
         for rule in self._rules:
             rule.check(model, diagnostics)

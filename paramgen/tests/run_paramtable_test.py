@@ -12,6 +12,7 @@ Run it with::
     python tests/run_paramtable_test.py
 """
 
+import copy
 import pathlib
 import re
 import shutil
@@ -759,6 +760,26 @@ def every_value_shown(api, merged=False):
     return sorted(found)
 
 
+def test_identical_table_rows_remain_conflicts(work):
+    doc, api, _ = new_project(work, lists=("sys_gs_manager_paramTable", "sys_rhs_paramTable"))
+    add(api, doc, "PR_SHARED", address=12, description="Shared setting")
+    add(api, doc, "PR_NEXT")
+    doc.model.add(copy.deepcopy(doc.find("PR_SHARED")))
+    result = api.generate({})
+    true(not result["success"] and not result["files"], "identical table rows are still refused")
+    equal(sum(d["code"] == "NAME003" for d in result["diagnostics"]), 2, "both rows are diagnosed")
+    equal(result["identicalParameters"], {}, "no sharing notice in parameter-table format")
+    true(not api.copy_parameter({"path": "PR_SHARED"})["ok"], "sharing is Smart Data only")
+    doc.model.parameters.pop()
+    doc.save()
+    shutil.copyfile(doc.path, doc.config.inputs.model_files[1])
+    across = api.generate({})
+    true(not across["success"], "byte-identical XML in different subsystems also keeps the old rule")
+    equal(sum(d["code"] == "NAME003" for d in across["diagnostics"]), 4, "both pairs conflict")
+    equal([n["values"][0]["index"] for n in api.state({"allLists": True})["tree"]],
+          [0, 1, 2, 3], "table editor still counts every row")
+
+
 def test_the_same_name_in_two_sublists(work):
     """A name is unique in one sublist only, and each keeps its own index.
 
@@ -789,6 +810,7 @@ def test_the_same_name_in_two_sublists(work):
     modern.load(root / "parameter_lists" / "second.xml")
     api.add({"parent": "", "kind": "primitive"})
     api.add({"parent": "", "kind": "primitive"})
+    modern.update("NewParameter2", {"description": "A different declaration in this list"})
     modern.save()
 
     build = [(index, leaf.name)
@@ -1362,6 +1384,7 @@ CASES = [
     ("reordering the lists moves nothing", test_reordering_the_lists_moves_nothing),
     ("a sublist counts from zero", test_a_sublist_counts_from_zero),
     ("the same name in two sublists", test_the_same_name_in_two_sublists),
+    ("identical table rows remain conflicts", test_identical_table_rows_remain_conflicts),
     ("a new row in the middle warns", test_a_new_row_in_the_middle_is_the_one_that_warns),
     ("an abandoned copy is reported", test_an_abandoned_copy_is_reported),
     ("the offsets note", test_the_offsets_note),

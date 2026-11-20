@@ -182,7 +182,22 @@ CASES: List[Dict[str, Any]] = [
     {"name": "reserved_name", "expect": "NAME002",
      "model": lambda: model(value("struct"))},
     {"name": "duplicate_top_level", "expect": "NAME003",
+     "model": lambda: model(value("Same"), value("Same", description="A different comment."))},
+    {"name": "identical_top_level", "expect": None,
      "model": lambda: model(value("Same"), value("Same"))},
+    *[{"name": f"same_name_different_{key}", "expect": "NAME003",
+       "model": lambda key=key, changed=changed: model(
+           value("Same"), value("Same", **{key: changed}))}
+      for key, changed in {
+          "enable": False, "user_name": "Other", "param_type": "SETTING",
+          "value_type_name": "uint16_t", "enum_type_name": "AnotherEnum",
+          "array_size": 2, "default_value": 6, "minimum": 1, "maximum": 11,
+          "resolution": 2, "unit": "cm", "address": 17, "log_id": 11,
+          "tags": {"ParamMode": "PARAM_MODE_READ_ONLY"},
+          "element_descriptions": {"0": "One row"}, "element_user_names": {"0": "One name"},
+      }.items()],
+    {"name": "same_struct_different_field", "expect": "NAME003",
+     "model": lambda: model(struct("Same", field("X")), struct("Same", field("X", unit="mm")))},
     {"name": "duplicate_field", "expect": "NAME003",
      "model": lambda: model(struct("S", field("A"), field("A")))},
     {"name": "macro_collision", "expect": "NAME004",
@@ -387,6 +402,12 @@ def check_messages(config: Config, work_dir: Path) -> int:
         print(f"  [{mark}] {name:<32} {detail}")
         if not ok:
             failed += 1
+
+    for label, a, b, count in [("two NaNs", float("nan"), float("nan"), 1),
+                                ("opposite signed zeros", 0.0, -0.0, 2)]:
+        pair = model(value("Sample", value_type_name="float64_t", default_value=a),
+                     value("Sample", value_type_name="float64_t", default_value=b))
+        verdict(label, len(pair.for_smart_data()) == count, f"{count} declaration(s) in build")
 
     # -- every error says where it is, and what to do about it -------------
     diagnostics = DiagnosticCollector()

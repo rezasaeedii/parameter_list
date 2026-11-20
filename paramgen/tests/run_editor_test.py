@@ -41,6 +41,7 @@ from pl_codegen.app_home import (LEGACY_PROJECT_FILE_NAME, PROJECT_FILE_NAME,
                                  PROJECT_TEMPLATE, copy_lib_into, project_file_in)
 from pl_codegen.cli import resolve_config_path
 from pl_codegen.model.struct_type import StructTypeLibrary
+from pl_codegen.pipeline import Pipeline
 from pl_codegen.model.tags import TAG_REGISTRY, TagKind
 from pl_codegen.xml_model.types_xml import is_types_file, types_file_for
 from pl_gui.api import Api
@@ -355,6 +356,14 @@ def test_parameter_lists(work: Path) -> None:
     check(len(filled) >= 2,
           "the project needs two non-empty parameter lists to test the order with")
     chosen = list(reversed(filled[:2]))
+    # Both fixture files start with Airspeed. Give each a distinct row so the
+    # generated order is still observable after identical declarations coalesce.
+    for path in chosen:
+        part = read_xml(path, DiagnosticCollector())
+        extra = copy.deepcopy(part.parameters[0])
+        extra.name = path.stem + "Marker"
+        part.add(extra)
+        write_xml(part, path, emit_timestamp=False)
     answer = api.select_lists({"paths": [str(path) for path in chosen]})
     check(answer["ok"], f"the choice was not saved: {answer}")
 
@@ -371,7 +380,7 @@ def test_parameter_lists(work: Path) -> None:
 
     # ... and the indices of the generated code really follow that order: the
     # values of the first list come first, then the values of the second.
-    expected = [name for path in chosen for name in _parameter_names(path)]
+    expected = ["Airspeed", chosen[0].stem + "Marker", chosen[1].stem + "Marker"]
     document = Document(reloaded)
     document.load(reloaded.inputs.model_files[0])
     equal([leaf.name for leaf in document.merged_model().flatten()], expected,
@@ -402,10 +411,10 @@ def test_list_selection_edge_cases(work: Path) -> None:
 
     # Generating with a list that is not on disk is reported, not raised: the
     # editor shows that state as "(new)", so it is reachable by just clicking.
-    document.config.inputs.model_files = [directory / "does_not_exist.xml"]
+    rewrite_model_files(config_path, ["does_not_exist.xml"])
     result = api.generate({})
     check(not result["success"], "generating from a missing list reported success")
-    check(bool(result.get("message")), "the failure came back with nothing to read")
+    check("does_not_exist.xml" in result.get("message", ""), "the failure names the missing list")
 
 
 def test_a_type_belongs_to_its_list(work: Path) -> None:
@@ -454,6 +463,192 @@ def _parameter_names(path: Path) -> List[str]:
     from pl_codegen.xml_model.xml_reader import read_xml
 
     return [leaf.name for leaf in read_xml(path, DiagnosticCollector()).flatten()]
+
+
+def test_identical_parameters_and_copy(work: Path) -> None:
+    document, api, config = open_copy(work, empty=True)
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        '"emit_timestamp": true', '"emit_timestamp": false'), encoding="utf-8")
+    source, other, third = document.config.inputs.model_files
+    for name in ("First", "Shared", "Last"):
+        document.update(document.add_parameter(), {"name": name, "user_name": name})
+    document.update("Shared", {"array_size": 2, "description": "Both samples",
+                               "log_id": 20, "address": 45,
+                               "tags": {**document.find("Shared").tags,
+                                        "Loggable": True, "ResetProof": True}})
+    document.update("Shared[1]", {"description": "Second sample", "user_name": "Right"})
+    first = api.generate({})
+    check(first["success"] and not first["identicalParameters"], f"first build: {first}")
+    original = {Path(p).name: Path(p).read_bytes() for p in first["files"]}
+    definition = document.find("Shared").definition()
+    source_bytes = source.read_bytes()
+    check(not api.copy_parameter({"path": "Shared[0]"})["ok"], "copy requires a declaration")
+    check(api.copy_parameter({"path": "Shared"})["ok"], "copy the whole array")
+    check(not api.paste_parameter({})["ok"], "the source keeps its own Duplicate command")
+    for destination in (other, third):
+        api.open_file({"path": str(destination)})
+        before = destination.read_bytes()
+        equal(api.state({})["pasteName"], "Shared", "paste follows the project")
+        equal(api.paste_parameter({}), {"ok": True, "selected": "Shared", "added": True},
+              "paste into a different list")
+        equal(destination.read_bytes(), before, "paste waits for Save")
+        equal(document.find("Shared").definition(), definition, "all fields were copied")
+        check(api.undo({})["ok"] and not document.model.parameters, "one Undo removes the paste")
+        check(api.redo({})["ok"], "Redo restores the paste")
+        check(not api.paste_parameter({})["added"], "pasting twice adds no second row")
+        api.save({})
+    equal(source.read_bytes(), source_bytes, "copying leaves the source untouched")
+    # A hand-written extra occurrence inside the same file is also valid.
+    document.model.add(copy.deepcopy(document.find("Shared")))
+    document.save()
+    for state in (api.state({}), api.state({"allLists": True})):
+        check(not any(d["severity"] == "error" for d in state["diagnostics"]), "copies validate")
+        rows = [n for n in state["tree"] if n["name"] == "Shared"]
+        for row in rows:
+            equal([v["index"] for v in row["values"]], [1, 2], "same two generated indices")
+            equal(row["logIds"], [20, 21], "same log block on every copy")
+    check(Pipeline(document.config).check().success, "CLI check accepts identical copies")
+    result = api.generate({})
+    check(result["success"], f"identical copies generate: {result['message']}")
+    equal((result["count"], result["identicalParameters"]), (4, {"Shared": 4}),
+          "a single generation notice counts all four declarations")
+    check(not any(result["drift"][key] for key in ("moved", "reindexed", "added", "removed")),
+          "adding only a copy does not cause a layout warning")
+    for filename in result["files"]:
+        path = Path(filename)
+        check(path.read_bytes() == original[path.name], f"identical C output in {path.name}")
+    model_copy = read_xml(document.config.output.xml_file, DiagnosticCollector())
+    equal([p.name for p in model_copy], ["First", "Shared", "Last"], "merged XML for drift")
+    equal(len(read_xml(third, DiagnosticCollector()).parameters), 2, "source XML keeps both rows")
+    api.open_file({"path": str(other)})
+    document.update("Shared[1]", {"description": "Second sample!"})
+    check(not api.paste_parameter({})["ok"], "a conflicting destination stays untouched")
+    document.save()
+    result = api.generate({})
+    check(not result["success"] and not result["files"], "a one-character change stops generation")
+    equal(sum(d["code"] == "NAME003" for d in result["diagnostics"]), 4,
+          "a mixed group still names every conflicting declaration")
+
+
+def test_editing_identical_rows_in_one_list(work: Path) -> None:
+    doc, api, _ = open_copy(work, empty=True)
+    doc.update(doc.add_parameter(), {"name": "Samples", "array_size": 2})
+    other = doc.add_parameter()
+    refused = api.update({"path": other, "changes": {"name": "Samples"}})
+    check(not refused["ok"] and doc.find(other) is not None, "different fields block the rename")
+    answer = api.update({"path": other, "changes": {"name": "Samples", "array_size": 2}})
+    check(answer["ok"], f"rename onto an identical sibling: {answer}")
+    second = answer["selected"]
+    tree = api.state({})["tree"]
+    equal([r["name"] for r in tree], ["Samples", "Samples"], "each row has the original name")
+    equal([r["path"] for r in tree], ["Samples", second], "each row can be selected")
+    check(second != "Samples", "two distinct edit paths")
+    doc.update(second + "[1]", {"description": "Only the second copy"})
+    check(not doc.model.parameters[0].element_descriptions, "an edit targeted the second array")
+    equal(doc.validate_codes("NAME003"), 2, "that edit creates a genuine conflict")
+    moved = doc.move(second, -1)
+    equal(doc.find(moved).element_descriptions, {"1": "Only the second copy"}, "move selection")
+    doc.delete(moved)
+    equal(len(doc.model.parameters), 1, "delete just one copy")
+    check(not doc.model.parameters[0].element_descriptions, "delete targeted the correct copy")
+
+
+def test_shared_structure_and_enum_definitions(work: Path) -> None:
+    doc, api, _ = open_copy(work, empty=True)
+    check(api.new_enum({"name": "eMode", "baseType": "uint8_t", "values": [
+        {"name": "MODE_A", "value": 0}, {"name": "MODE_B", "value": 2}]})["ok"], "enum type")
+    check(api.new_type({"name": "Reading", "fields": [
+        {"name": "Mode", "valueType": "uint8_t", "enumType": "eMode"}]})["ok"], "nested type")
+    check(api.new_type({"name": "Batch", "fields": [
+        {"name": "Values", "valueType": "Reading", "arraySize": 2}]})["ok"], "outer type")
+    check(api.add_structure({"name": "Samples", "type": "Batch"})["ok"], "structure")
+    doc.update("Samples", {"array_size": 2})
+    doc.update("Samples[1].Values[1].Mode", {"description": "Last reading"})
+    doc.model.add(copy.deepcopy(doc.find("Samples")))
+    result = api.generate({})
+    check(result["success"], f"identical nested structures generate: {result['message']}")
+    equal((result["count"], result["identicalParameters"]), (4, {"Samples": 2}),
+          "nested arrays keep exactly four generated leaves")
+    merged = read_xml(doc.config.output.xml_file, DiagnosticCollector())
+    equal(merged.struct_types.names(), ["Batch", "Reading"], "both nested type declarations")
+    equal(merged.struct_types.enum_names(), ["eMode"], "the used enumeration round-trips")
+    equal(merged.flatten()[-1].description, "Last reading", "nested row comment survives")
+    source, other, third = doc.config.inputs.model_files
+    check(api.new_type({"name": "Unused", "fields": [{"name": "X", "valueType": "int16_t"}]})["ok"],
+          "an unrelated type in the source")
+    doc.save()
+    api.copy_parameter({"path": "Samples"})
+    doc.load(other)
+    check(api.paste_parameter({})["ok"], "paste a nested structure into a list with no types")
+    equal(doc.model.struct_types.names(), ["Batch", "Reading"], "only required structures travel")
+    equal(doc.model.struct_types.enum_names(), ["eMode"], "the nested field's enum travels")
+    check(api.undo({})["ok"] and not doc.model.struct_types, "Undo removes the types and the copy")
+    check(api.redo({})["ok"], "Redo restores the complete typed parameter")
+    imported = api.generate({})
+    check(imported["success"], f"shared declarations across lists: {imported['message']}")
+    equal(imported["identicalParameters"], {"Samples": 3}, "three definitions share four leaves")
+    doc.load(third)
+    doc.model.struct_types.put(merged.struct_types.get("Reading").copy())
+    doc.model.struct_types.put_enum(merged.struct_types.get_enum("eMode").copy())
+    doc.save()
+    errors = {d["code"] for d in doc.validate()}
+    check({"TYP016", "ENUM009"} <= errors, "an unrelated third owner is still a conflict")
+    doc.model.struct_types.get_enum("eMode").values[1].name = "MODE_OTHER"
+    before = doc._file_text()
+    check(not api.paste_parameter({})["ok"], "an incompatible destination type refuses paste")
+    equal(doc._file_text(), before, "failed paste leaves both the model and the types alone")
+    doc.model.struct_types = StructTypeLibrary()
+    doc.save()
+    # Opening an old array expands a shared field label into its editable rows.
+    # The unopened sublist still stores the very same label in the legacy form.
+    for path in (source, other):
+        legacy = read_xml(path, DiagnosticCollector())
+        for param in legacy:
+            param.children[0].user_name = "Readings"
+        write_xml(legacy, path, emit_timestamp=False)
+    doc.load(source)
+    check(not doc.validate_codes("NAME003"), "identical legacy field labels agree while editing")
+    check(api.generate({})["success"], "saving the open legacy array preserves sharing")
+    # The parameter XML is identical. Only a name inside its companion types file differs.
+    alternate = read_xml(other, DiagnosticCollector())
+    alternate.struct_types.get_enum("eMode").values[1].name = "MODE_C"
+    write_xml(alternate, other, emit_timestamp=False)
+    doc.load(source)
+    conflict = api.generate({})
+    check(not conflict["success"], "an incompatible nested enum stops generation")
+    check(any(d["code"] == "NAME003" for d in conflict["diagnostics"]),
+          "same fields referring to different enum definitions are a name conflict")
+
+
+def test_copying_an_enum_parameter(work: Path) -> None:
+    doc, api, _ = open_copy(work, empty=True)
+    check(api.new_enum({"name": "eState", "baseType": "uint8_t", "values": [
+        {"name": "STATE_ON", "value": 1}, {"name": "STATE_OFF", "value": 5}]})["ok"], "declare enum")
+    doc.update(doc.add_parameter(), {"name": "State", "enum_type_name": "eState"})
+    doc.save()
+    check(api.copy_parameter({"path": "State"})["ok"], "copy enum")
+    doc.load(doc.config.inputs.model_files[1])
+    check(api.paste_parameter({})["ok"], "paste enum and its declaration")
+    result = api.generate({})
+    check(result["success"], result["message"])
+    equal((result["count"], result["identicalParameters"]), (1, {"State": 2}), "one enum value")
+    check(Pipeline(doc.config).run().success, "standalone generator accepts the same enum copies")
+
+
+def test_identical_sublist_filenames(work: Path) -> None:
+    doc, api, config = open_copy(work)
+    first = doc.path
+    second = config.parent / "other" / first.name
+    second.parent.mkdir()
+    shutil.copyfile(first, second)
+    rewrite_model_files(config, [first.name, str(second)])
+    doc.load(second)
+    state = api.state({"allLists": True})
+    labels = [m["ownerList"] for m in state["modules"]]
+    equal(len(set(labels)), 2, "the two destination lists can be distinguished")
+    equal([n["ownerList"] for n in state["tree"]], labels, "each copy targets its own file")
+    equal(state["openList"], labels[1], "the selected copy belongs to the open list")
+    equal([n["values"][0]["index"] for n in state["tree"]], [0, 0], "one generated row")
 
 
 def test_layout_warning(work: Path) -> None:
@@ -3009,6 +3204,11 @@ def test_a_renamed_project_file_opens(work: Path) -> None:
 
 
 CASES: List[Tuple[str, Callable[[Path], None]]] = [
+    ("identical parameters and copying across sublists", test_identical_parameters_and_copy),
+    ("editing identical rows in one sublist", test_editing_identical_rows_in_one_list),
+    ("identical nested structure and enum definitions", test_shared_structure_and_enum_definitions),
+    ("copying a top-level enumeration", test_copying_an_enum_parameter),
+    ("identically named sublist files in different folders", test_identical_sublist_filenames),
     ("structure types (the template library)", test_structure_types),
     ("arrays of structures", test_structure_arrays),
     ("the parameter lists of the project", test_parameter_lists),

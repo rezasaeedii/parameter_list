@@ -178,7 +178,7 @@ const app = {
        still editable, so the path is taken as given.  A row above values is
        there while a value under it is. */
     const values = valuesUnder(node);
-    const path = this.selected;
+    const path = parameterPath(this.selected);
     if (values.length && !values.some((value) => value.name === path
                                             || value.name.startsWith(path + ".")
                                             || value.name.startsWith(path + "["))) {
@@ -364,7 +364,8 @@ ${question}`)) return false;
     const html = all + modules.map((module) => {
       /* the open list carries the bar's '*' while it has unsaved changes */
       const mark = module.current && state.dirty ? "*" : "";
-      const label = mark + escapeHtml(module.name) + (module.exists ? "" : " (new)");
+      const shown = /[\\/]/.test(module.ownerList) ? module.ownerList : module.name;
+      const label = mark + escapeHtml(shown) + (module.exists ? "" : " (new)");
       const selected = module.current && !this.allLists;
       return `<option value="${escapeHtml(module.path)}"` +
              `${selected ? " selected" : ""}>${label}</option>`;
@@ -385,7 +386,7 @@ ${question}`)) return false;
   },
 
   paintCounts(state) {
-    const leaves = countLeaves(state.tree);
+    const leaves = new Set(gridView.valueIndex(state.tree).map(value => value.index)).size;
     const structs = countStructs(state.tree);
     document.getElementById("tree-count").textContent =
       `${leaves} value(s)` + (structs ? ` in ${structs} structure(s)` : "");
@@ -535,10 +536,7 @@ ${question}`)) return false;
   async editWhereItLives(path, owner) {
     if (!owner) { toast("That row does not say which sublist it comes from.", "bad"); return; }
 
-    /* By the file's NAME, the way the row says it: matching the end of the
-       path took core.xml for motorcore.xml. */
-    const fileName = (path_) => String(path_ || "").replace(/\\/g, "/").split("/").pop();
-    const module = (this.state.modules || []).find((m) => fileName(m.path) === owner);
+    const module = (this.state.modules || []).find((m) => m.ownerList === owner);
     if (!module) { toast(`'${owner}' is not part of this build.`, "bad"); return; }
     if (!(await this.maySaveAndLeave(`Save them, and edit '${owner}'?`))) return;
     try {
@@ -567,7 +565,7 @@ ${question}`)) return false;
        and the buttons say where to go for them - the same answer a field
        gets. */
     const element = !!node && this.selected !== node.path;
-    for (const id of ["btn-duplicate", "btn-delete", "btn-up", "btn-down"]) {
+    for (const id of ["btn-duplicate", "btn-copy", "btn-delete", "btn-up", "btn-down"]) {
       const button = document.getElementById(id);
       if (!button.dataset.title) button.dataset.title = button.title;
       button.disabled = !node || field || element;
@@ -583,6 +581,13 @@ ${question}`)) return false;
        parameter that Save then has nowhere to write.  Structure types live
        beside a list too, so they go off with it. */
     const noList = !this.state.file;
+    const paste = document.getElementById("btn-paste");
+    document.getElementById("btn-copy").hidden = this.isParamTable();
+    paste.hidden = this.isParamTable();
+    paste.disabled = !this.state.pasteName;
+    paste.title = this.state.pasteName
+      ? `Paste '${this.state.pasteName}' into the open sublist`
+      : "Copy a parameter, then open the destination sublist";
     const addButton = document.getElementById("btn-add-menu");
     addButton.disabled = noList;
     addButton.title = noList
@@ -1883,6 +1888,26 @@ ${item.file}
       } catch (error) { this.failed("Duplicating", error); }
     });
     on("btn-delete", () => this.remove());
+    on("btn-copy", async () => {
+      try {
+        await this.pendingEdit;
+        const answer = await api.copyParameter(this.selected);
+        if (!answer.ok) { toast(answer.message, "bad"); return; }
+        await this.refresh(true);
+        setStatus("Parameter copied. Open the destination sublist and click Paste.");
+      } catch (error) { this.failed("Copying", error); }
+    });
+    on("btn-paste", async () => {
+      try {
+        await this.pendingEdit;
+        const answer = await api.pasteParameter();
+        if (!answer.ok) { toast(answer.message, "bad"); return; }
+        this.selected = answer.selected;
+        await this.refresh();
+        gridView.reveal(this.selected);
+        setStatus(answer.added ? "Parameter pasted" : "This parameter is already in this sublist");
+      } catch (error) { this.failed("Pasting", error); }
+    });
     on("btn-up", () => this.moveNode(-1));
     on("btn-down", () => this.moveNode(1));
 
@@ -2083,11 +2108,17 @@ ${item.file}
          exactly the same code.</p>` : "";
 
     const drift = this.driftHtml(result.drift);
+    const copies = Object.entries(result.identicalParameters || {});
+    const info = copies.length ? `<section class="drift ok"><b>Info · Identical parameters</b>
+      <p>Each parameter below was generated once, at its first position in the build.</p>
+      <ul>${copies.map(([name, count]) =>
+        `<li><code>${escapeHtml(name)}</code> (${count} identical declarations)</li>`
+      ).join("")}</ul></section>` : "";
 
     showModal(result.drift && result.drift.breaksStoredData
                 ? "Code generated - CHECK THE MEMORY LAYOUT"
                 : "Code generated",
-      `${drift}${saved}${modules}<p class="modal-note">${result.count} value(s) written into
+      `${drift}${info}${saved}${modules}<p class="modal-note">${result.count} value(s) written into
        ${result.files.length} file(s):</p><div class="file-list">${files}</div>`,
       null);
     setStatus(result.drift && result.drift.breaksStoredData
@@ -2308,23 +2339,6 @@ function findNode(nodes, path) {
   return null;
 }
 
-/* How many values these nodes put in the generated table.  An array of
-   structures contributes one full set of values PER ELEMENT, which is what
-   makes this different from simply counting the leaves of the model - get it
-   wrong and the count under the grid disagrees with PARAMETER_LIST_QTY. */
-/* One per VALUE, the way the generated table counts them: every element of an
-   array is a value of its own - a plain array as much as an array of
-   structures (a plain array used to count as one). */
-function countLeaves(nodes) {
-  let total = 0;
-  for (const node of nodes) {
-    if (!node.enable) continue;
-    total += (node.kind === "struct" ? countLeaves(node.children) : 1)
-      * Math.max(1, node.arraySize || 1);
-  }
-  return total;
-}
-
 function countStructs(nodes) {
   let total = 0;
   for (const node of nodes) {
@@ -2492,7 +2506,8 @@ function firstRowPath(tree, path) {
   const out = [];
   let nodes = tree;
   for (let index = 0; index < parts.length; index++) {
-    const node = (nodes || []).find((item) => item.name === parts[index]);
+    const node = (nodes || []).find((item) =>
+      (index === 0 ? item.path : item.name) === parts[index]);
     if (!node) return path;
     const above = index < parts.length - 1 && node.arraySize > 1;
     out.push(above ? `${parts[index]}[0]` : parts[index]);

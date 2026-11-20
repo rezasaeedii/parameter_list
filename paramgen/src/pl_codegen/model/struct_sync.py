@@ -130,21 +130,24 @@ def types_used_by(parameters: List[Parameter], library: StructTypeLibrary) -> St
     and their type is what gives them a shape there.
     """
     wanted: Set[str] = set()
+    enums: Set[str] = set()
 
-    def want(name: Optional[str]) -> None:
+    def want(name: Optional[str], enum_name: Optional[str]) -> None:
+        if enum_name and library.get_enum(enum_name) is not None:
+            enums.add(enum_name)
         struct_type = library.get(name)
         if struct_type is None or struct_type.name in wanted:
             return
         wanted.add(struct_type.name)
         for member in struct_type.fields:
-            want(member.value_type_name)
+            want(member.value_type_name, member.enum_type_name)
 
     def walk(node: Parameter) -> None:
-        if node.is_struct:
-            want(node.value_type_name)
+        want(node.value_type_name if node.is_struct else None, node.enum_type_name)
         for child in node.children:
             walk(child)
 
     for parameter in parameters:
         walk(parameter)
-    return StructTypeLibrary([library.get(name).copy() for name in sorted(wanted)])
+    return StructTypeLibrary([library.get(name).copy() for name in sorted(wanted)],
+                             [library.get_enum(name).copy() for name in sorted(enums)])

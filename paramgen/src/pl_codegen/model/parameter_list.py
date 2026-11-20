@@ -2,18 +2,43 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
-
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from .defines import Defines
 from .parameter import Parameter, ParameterKind, TagValue
+from .struct_sync import types_used_by
 from .struct_type import StructType, StructTypeLibrary
 from .types import resolve_value_type
 
 #: separator between a struct and its field in a flattened name
 PATH_SEPARATOR = "."
+
+
+def identical_groups(parameters: Sequence[Parameter],
+                     libraries: Optional[Sequence[StructTypeLibrary]] = None) -> List[List[int]]:
+    """Positions of same-name declarations that agree in full, in build order.
+
+    Leave the whole group to the name validator if even one copy differs,
+    so its diagnostic can still point to every declaration involved.
+    """
+    positions: Dict[str, List[int]] = {}
+    for index, parameter in enumerate(parameters):
+        positions.setdefault(parameter.name, []).append(index)
+    def definition(index: int):
+        node = parameters[index]
+        if libraries is None or not (node.is_struct or node.enum_type_name):
+            return node.definition()
+        types = types_used_by([node], libraries[index])
+        return node.definition(), types.all(), types.enums()
+
+    groups = []
+    for group in positions.values():
+        if len(group) > 1:
+            first = definition(group[0])
+            if all(definition(index) == first for index in group[1:]):
+                groups.append(group)
+    return groups
 
 
 class ForeignType(NamedTuple):
@@ -68,6 +93,31 @@ class ParameterList:
     #: is.  (Asked for.)
     enum_owners: Dict[str, List[str]] = field(default_factory=dict)
     foreign_enums: List[ForeignType] = field(default_factory=list)
+    shared_enums: Set[str] = field(default_factory=set)
+
+    # The raw merge retains local declarations for format-specific validation.
+    _parts: Sequence[Tuple[object, "ParameterList"]] = field(default_factory=tuple,
+                                                            repr=False, compare=False)
+    # Set on the Smart Data build view only.
+    identical_counts: Optional[Dict[str, int]] = None
+
+    def for_smart_data(self) -> "ParameterList":
+        """Keep the first declaration of each identical group in build order."""
+        if self.identical_counts is not None:
+            return self
+        origins = {id(p): (str(path), part.struct_types) for path, part in self._parts for p in part}
+        rows = [origins.get(id(p), ("", self.struct_types)) for p in self.parameters]
+        groups = identical_groups(self.parameters, [library for _, library in rows])
+        skipped = {index for group in groups for index in group[1:]}
+        participants = _shared_type_owners(self.parameters, groups, rows)
+        return replace(
+            self, _parts=(), parameters=[p for i, p in enumerate(self.parameters) if i not in skipped],
+            identical_counts={self.parameters[g[0]].name: len(g)
+                              for g in groups if self.parameters[g[0]].enable},
+            type_clashes=[name for name in self.type_clashes if name not in participants
+                          or not set(self.type_owners.get(name, ())) <= participants[name]],
+            shared_enums={name for name, files in self.enum_owners.items()
+                          if len(files) > 1 and set(files) <= participants.get(name, set())})
 
     # -- collection behaviour -------------------------------------------
     def __iter__(self) -> Iterator[Parameter]:
@@ -258,29 +308,29 @@ class ParameterList:
         return {parameter.name: parameter for parameter in self.parameters}
 
 
-def merge_lists(parts: Sequence[Tuple[object, ParameterList]]) -> ParameterList:
+def merge_lists(parts: Sequence[Tuple[object, ParameterList]], *,
+                share_identical: bool = False) -> ParameterList:
     """The parameter lists of one build, merged in build order, as one list.
 
     *parts* is ``(list file, the list read from it)`` in the order of
     ``inputs.model_files`` - which is the order of the generated indices, so the
     generator and the editor merge through here and cannot disagree about it.
 
-    Every list owns its structure types: its ``_types.xml`` holds them and no
-    other list may use them.  Two things about that can only be seen here,
-    while each list is still on its own, and both are recorded on the result
-    for validation to report rather than resolved:
+    Every list owns the types in its companion XML file. Record those owners
+    before merging. Smart Data can share identical declarations needed by a
+    repeated parameter. A parameter table keeps every declaration.
 
       * ``type_owners`` - which lists declare each type name, so that a name
         two of them declare (``type_clashes``, TYP016) names both;
       * ``foreign_types`` - a structure, or a field of one of a list's own
         types, naming a structure type that list does not declare (TYP017).
     """
-    merged = ParameterList()
+    merged = ParameterList(_parts=tuple(parts))
     owners: Dict[str, List[str]] = {}
     enum_owners: Dict[str, List[str]] = {}
     foreign: List[ForeignType] = []
     foreign_enums: List[ForeignType] = []
-    for index, (source, part) in enumerate(parts):
+    for source, part in parts:
         list_file = str(source)
         for name in part.struct_types.names():
             owners.setdefault(name, []).append(list_file)
@@ -288,16 +338,34 @@ def merge_lists(parts: Sequence[Tuple[object, ParameterList]]) -> ParameterList:
             enum_owners.setdefault(name, []).append(list_file)
         foreign.extend(_undeclared_types(part, list_file))
         foreign_enums.extend(_undeclared_enums(part, list_file))
-        if index == 0:
-            merged = part
-        else:
-            merged.extend(part)
+        merged.extend(part)
+    if parts:
+        merged.generator_version = parts[0][1].generator_version
+        merged.generated_at = parts[0][1].generated_at
     merged.type_owners = owners
     merged.type_clashes = [name for name, files in owners.items() if len(files) > 1]
     merged.foreign_types = foreign
     merged.enum_owners = enum_owners
     merged.foreign_enums = foreign_enums
-    return merged
+    return merged.for_smart_data() if share_identical else merged
+
+
+def _shared_type_owners(parameters: Sequence[Parameter], groups: List[List[int]],
+                        origins: List[Tuple[str, StructTypeLibrary]]) -> Dict[str, Set[str]]:
+    """Owners that use the same type definition in an identical cross-list parameter."""
+    declarations = {}
+    participants: Dict[str, Set[str]] = {}
+    for group in groups:
+        files = {origins[i][0] for i in group}
+        if len(files) < 2:
+            continue
+        first = group[0]
+        needed = types_used_by([parameters[first]], origins[first][1])
+        for declaration in [*needed.all(), *needed.enums()]:
+            name = declaration.name
+            if declaration == declarations.setdefault(name, declaration):
+                participants.setdefault(name, set()).update(files)
+    return participants
 
 
 def _undeclared_enums(part: ParameterList, list_file: str) -> List[ForeignType]:

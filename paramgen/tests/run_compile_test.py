@@ -323,9 +323,10 @@ def input_variants() -> List[dict]:
     # two instances of ONE typedef, and the check would not even compile if the
     # generator went back to giving each parameter a copy of its own.
     variants.append(
-        {"label": "one structure type, two parameters",
+        {"label": "one structure type, two parameters shared across two sublists",
          "fixture": _ONE_TYPE_TWO_USES_XML,
          "structures": _ONE_TYPE_TWO_USES_TYPES,
+         "sublists": ("fixture", "shared"),
          "with_example": False,
          "extra_checks": _ONE_TYPE_TWO_USES_CHECKS})
 
@@ -1418,13 +1419,14 @@ def check_one(variant: dict, with_example: bool) -> bool:
 
         inputs = variant.get("inputs")
         if inputs is None:
-            fixture = work_dir / "fixture.xml"
-            fixture.write_text(variant["fixture"], encoding="utf-8")
-            if variant.get("structures"):
-                # the types file lives beside its list, named after it
-                (work_dir / "fixture_types.xml").write_text(
-                    variant["structures"], encoding="utf-8")
-            inputs = {"model_files": [str(fixture)]}
+            files = []
+            for stem in variant.get("sublists", ("fixture",)):
+                fixture = work_dir / f"{stem}.xml"
+                fixture.write_text(variant["fixture"], encoding="utf-8")
+                if variant.get("structures"):
+                    (work_dir / f"{stem}_types.xml").write_text(variant["structures"], encoding="utf-8")
+                files.append(str(fixture))
+            inputs = {"model_files": files}
 
         print("  1/5 generating the code ...")
         config_path = write_config(work_dir, inputs)

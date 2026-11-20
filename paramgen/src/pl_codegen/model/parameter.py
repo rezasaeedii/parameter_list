@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from typing import Dict, Iterator, List, Optional, Sequence, Union
+from itertools import product
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 from ..errors import SourceLocation
 from .types import CValueType, resolve_value_type
@@ -58,6 +59,17 @@ def nearest_text(entries: Dict[str, str], own: Optional[str],
         if text and text.strip():
             return text
     return own if (own or "").strip() else None
+
+
+def text_by_row(own: Optional[str], entries: Dict[str, str],
+                parent_sizes: Sequence[int]) -> Tuple[Optional[str], Dict[str, str]]:
+    """Expand a legacy field's shared text into the individual rows the editor displays."""
+    if not parent_sizes or not (own or "").strip():
+        return own, entries
+    rows = dict(entries)
+    for indices in product(*(range(size) for size in parent_sizes)):
+        rows.setdefault(element_key(indices), own)
+    return None, rows
 
 
 class ParameterKind(Enum):
@@ -252,6 +264,30 @@ class Parameter:
         return str(value).strip() != ""
 
     # -- tree helpers ------------------------------------------------------
+    def definition(self, parent_sizes: Tuple[int, ...] = ()) -> dict:
+        """The declaration, including every field and row override, for equality.
+
+        Source coordinates identify a copy's location. The other excluded fields
+        are assigned by flatten() and do not belong to the declaration.
+        """
+        data = {key: value for key, value in vars(self).items()
+                if key not in {"source", "c_object", "element_index",
+                               "declared_array_size", "array_declaration"}}
+        inside = parent_sizes + ((self.array_size,) if self.array_size > 1 else ())
+        data["children"] = [child.definition(inside) for child in self.children]
+        data["user_name"], data["element_user_names"] = text_by_row(
+            self.user_name, self.element_user_names, parent_sizes)
+        data["description"], data["element_descriptions"] = text_by_row(
+            self.description, self.element_descriptions, parent_sizes)
+        # The editor has an empty cell for every optional tag; XML omits it.
+        data["tags"] = {key: value for key, value in self.tags.items()
+                        if value is not None and value != ""}
+        for key in ("default_value", "minimum", "maximum", "resolution"):
+            if isinstance(data[key], float):
+                # Preserve signed zero and compare two independently read NaNs.
+                data[key] = data[key].hex()
+        return data
+
     def walk(self) -> Iterator["Parameter"]:
         """Yield this node and every node below it."""
         yield self

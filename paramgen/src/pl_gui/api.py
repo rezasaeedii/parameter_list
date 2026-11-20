@@ -6,6 +6,7 @@ adding one method here and one ``fetch`` call in ``web/app.js``.
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -15,18 +16,16 @@ from pl_codegen.codegen.files import fixed_tags
 from pl_codegen.codegen.files.param_table_h import system_of
 from pl_codegen.choices import COLUMNS, NUMBERED, default_choices, default_defines
 from pl_codegen.config import FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, relative_to_root
-from pl_codegen.errors import CodeGeneratorError, DiagnosticCollector
+from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.model.defines import (COLUMN_TYPES, COLUMN_PARAM_MODES, COLUMN_SYSTEM_NAMES,
                                       COLUMN_VALUE_TYPES)
 from pl_codegen.model.enum_type import ENUM_BASE_TYPES
 from pl_codegen.model.parameter import Parameter, element_key
-from pl_codegen.model.parameter_list import PATH_SEPARATOR, ParameterList
+from pl_codegen.model.parameter_list import PATH_SEPARATOR, ParameterList, identical_groups
 from pl_codegen.naming import strip_array_indices
 from pl_codegen.model.tags import LOG_ID_FIELD, LOG_ID_LABEL, TAG_REGISTRY
 from pl_codegen.validation.rules.tag_rules import LOG_ID_MAX
 from pl_codegen.model.types import VALUE_TYPES
-
-from pl_codegen.xml_model.xml_reader import read_xml
 
 from . import native_dialog, project_settings
 from .document import Document, listing_target, machine_roots
@@ -80,6 +79,8 @@ class Api:
             "add": self.add,
             "add_structure": self.add_structure,
             "duplicate": self.duplicate,
+            "copy_parameter": self.copy_parameter,
+            "paste_parameter": self.paste_parameter,
             "delete": self.delete,
             "move": self.move,
             "update": self.update,
@@ -143,6 +144,14 @@ class Api:
         # always counts the whole build.
         indices = _indices_by_row(
             document, per_list=document.config.output.format == FORMAT_PARAM_TABLE)
+        paths = document.config.inputs.model_files
+        filenames = Counter(path.name for path in paths)
+        modules = []
+        for path in paths:
+            label = (relative_to_root(path, document.config.path.parent)
+                     if filenames[path.name] > 1 else path.name)
+            modules.append({"path": str(path), "name": path.stem, "ownerList": label,
+                            "current": path == document.path, "exists": path.is_file()})
         return {
             # 'launcher' is how this machine starts the tool - run.bat or
             # ./run.sh - for the one sentence of the page that tells somebody
@@ -165,10 +174,8 @@ class Api:
             "dirty": document.dirty,
             "canUndo": document.can_undo,
             "canRedo": document.can_redo,
-            "tree": [_node(child, child.name, {}, None,
-                           log_ids=log_ids, indices=_row(indices, position),
-                           fixed=fixed_tags(document.config))
-                     for position, child in enumerate(document.model.parameters)],
+            "pasteName": document.paste_name,
+            "tree": _list_tree(document, document.model, indices, log_ids),
             "diagnostics": document.validate(),
             "defines": {
                 "paramTypes": document.model.defines.get(COLUMN_TYPES),
@@ -215,10 +222,7 @@ class Api:
                                          "is TRUE."},
             "outputDirectory": str(document.config.output.code_directory),
             # every parameter sublist of the project; the editor works on one at a time
-            "modules": [{"path": str(path), "name": path.stem,
-                         "current": document.path is not None and path == document.path,
-                         "exists": path.is_file()}
-                        for path in document.config.inputs.model_files],
+            "modules": modules,
         }
 
     def _all_lists_state(self) -> Dict[str, Any]:
@@ -233,50 +237,18 @@ class Api:
         document = self.document
         state = self.state({})
 
-        merged = document.merged_model()
-        # Which file each top-level row of the merged model came from - by
-        # POSITION, walking the lists exactly the way merged_model() does: the
-        # open list from memory, the others from disk, and the open list last
-        # when it is not part of the build.  It used to be looked up by NAME, so
-        # a name used in two lists named the first list for both, and an open
-        # list not yet on disk was skipped although merged_model() includes it.
-        open_path = document.path.resolve() if document.path else None
-        owners: List[str] = []
-        seen = False
-        for path in document.config.inputs.model_files:
-            if open_path is not None and path.resolve() == open_path:
-                count, seen = len(document.model.parameters), True
-            elif path.is_file():
-                try:
-                    count = len(read_xml(path, DiagnosticCollector()).parameters)
-                except Exception:
-                    continue
-            else:
-                continue
-            owners.extend([path.name] * count)
-        if not seen and document.path is not None:
-            owners.extend([document.path.name] * len(document.model.parameters))
-
-        indices = _indices_by_row(document, merged_view=True)
-        log_ids: Dict[str, List[int]] = {}
-        for leaf in merged.flatten():
-            if leaf.log_id is not None:
-                log_ids.setdefault(strip_array_indices(leaf.name), []).append(leaf.log_id)
-
+        parts = document.merged_parts() or [(document.path, document.model)]
+        indices = _indices_for_parts(parts, document.config.output.format == FORMAT_SMART_DATA)
+        owners = {Path(m["path"]): m["ownerList"] for m in state["modules"]}
         tree = []
-        for position, child in enumerate(merged.parameters):
-            node = _node(child, child.name, {}, None,
-                         log_ids=log_ids, indices=_row(indices, position))
-            # Every node knows which file it came from, fields included: it is
-            # what lets a row clicked here open the sublist that owns it, so
-            # an edit of it goes to that file - and what tells two rows of
-            # the same name in two sublists apart.
-            _mark_owner(node, owners[position] if position < len(owners) else "")
-            tree.append(node)
+        for (path, part), rows in zip(parts, indices):
+            for node in _list_tree(document, part, rows):
+                _mark_owner(node, owners.get(path, path.name) if path else "")
+                tree.append(node)
 
         state["tree"] = tree
         state["allLists"] = True
-        state["openList"] = document.path.name if document.path else ""
+        state["openList"] = owners.get(document.path, document.path.name) if document.path else ""
         count = len(document.config.inputs.model_files)
         state["fileShown"] = (f"{count} sublist(s), merged — editing {state['openList']}"
                               if state["openList"] else f"{count} sublist(s), merged")
@@ -452,6 +424,20 @@ class Api:
         except ValueError as error:
             return {"ok": False, "message": str(error)}
         return {"ok": path is not None, "selected": path}
+
+    def copy_parameter(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            self.document.copy_parameter(str(request.get("path") or ""))
+        except ValueError as error:
+            return {"ok": False, "message": str(error)}
+        return {"ok": True}
+
+    def paste_parameter(self, _request: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            name, added = self.document.paste_parameter()
+        except ValueError as error:
+            return {"ok": False, "message": str(error)}
+        return {"ok": True, "selected": name, "added": added}
 
     def delete(self, request: Dict[str, Any]) -> Dict[str, Any]:
         """Delete a node.  Its structure type stays: see ``Document.delete``."""
@@ -721,8 +707,7 @@ def _log_ids_by_declaration(document) -> Dict[str, List[int]]:
 RowValues = Dict[str, List[Dict[str, Any]]]
 
 
-def _indices_by_row(document, per_list: bool = False,
-                    merged_view: bool = False) -> List[RowValues]:
+def _indices_by_row(document, per_list: bool = False) -> List[RowValues]:
     """One ``dotted declaration path -> one entry per value it produces`` per
     top level row of the tree being drawn, in the tree's order.
 
@@ -739,70 +724,68 @@ def _indices_by_row(document, per_list: bool = False,
 
     *per_list* counts the open list on its own instead, from zero.  That is the
     parameter table's index: nsrParamTables.h restarts it in every sublist's
-    block, so it is the number ADD_PARAM writes.  *merged_view* answers for the
-    rows of every sublist, merged; otherwise for the open list's rows.
+    block, so it is the number ADD_PARAM writes.
 
-    One dict PER ROW, not one for the tree: a name is unique in one sublist
-    only.  Two lists may each hold a 'NewParameter', and when the values were
-    looked up by name the second one was shown the first one's index - in the
-    merged view, and in its own list in smart data.  Counted row by row, every
-    number stays with the row that earned it.
+    Keep separate rows for distinct declarations even when names clash.
+    Identical Smart Data declarations display the same generated indices.
 
     A disabled parameter never appears, so it correctly gets no index.
     """
-    if per_list:
-        return _count_rows(document.model.parameters, 0)[0]
     try:
         parts = document.merged_parts()
     except Exception:
         # A list elsewhere in the build that will not parse must not stop the
         # editor from drawing the one that is open.
         return []
-    if not parts:
-        # merged_model() is then the open list on its own
-        return _count_rows(document.model.parameters, 0)[0]
-
-    open_path = document.path.resolve() if document.path else None
-    every: List[RowValues] = []
-    mine: List[RowValues] = []
-    first = 0
-    for path, part in parts:
-        rows, first = _count_rows(part.parameters, first)
-        every.extend(rows)
-        # merged_parts() holds the open list once, built from memory
-        if not mine and open_path is not None and Path(path).resolve() == open_path:
-            mine = rows
-    return every if merged_view else mine
+    parts = parts or [(document.path, document.model)]
+    smart = document.config.output.format == FORMAT_SMART_DATA
+    for (path, _), rows in zip(parts, _indices_for_parts(parts, smart, per_list)):
+        if path == document.path:
+            return rows
+    return []
 
 
-def _count_rows(parameters: List[Parameter], first: int) -> Tuple[List[RowValues], int]:
-    """The values of each of *parameters*, numbered on from *first*.
-
-    Each top level entry is flattened on its own: flatten() walks them one
-    after the other and nothing of one reaches into the next, so the numbers
-    are the ones the whole list's flatten() gives - and each is known to be
-    this entry's.  Returns the rows and the number after the last.
-    """
-    rows: List[RowValues] = []
-    index = first
-    for parameter in parameters:
-        found: RowValues = {}
-        for leaf in ParameterList(parameters=[parameter]).flatten():
-            found.setdefault(strip_array_indices(leaf.name), []).append(
-                {"index": index, "name": leaf.name, "logId": leaf.log_id,
-                 # what THIS value means: its own description, or the declaration's
-                 "description": leaf.description,
-                 # and what it is called: its own User Name, the declaration's, or
-                 # the structure's it is in - what pUserName holds for it
-                 "userName": leaf.user_name or ""})
-            index += 1
-        rows.append(found)
-    return rows, index
+def _indices_for_parts(parts, share_identical: bool, per_list: bool = False) -> List[List[RowValues]]:
+    """Number generated leaves once; show the same numbers on every identical copy."""
+    aliases = {}
+    if share_identical:
+        parameters = [node for _, part in parts for node in part.parameters]
+        libraries = [part.struct_types for _, part in parts for _ in part.parameters]
+        aliases = {i: group[0] for group in identical_groups(parameters, libraries) for i in group[1:]}
+    all_rows: List[RowValues] = []
+    by_list = []
+    index = 0
+    for _, part in parts:
+        start = len(all_rows)
+        if per_list:
+            index = 0
+        for parameter in part.parameters:
+            original = aliases.get(len(all_rows))
+            if original is not None:
+                all_rows.append(all_rows[original])
+                continue
+            found: RowValues = {}
+            for leaf in ParameterList(parameters=[parameter]).flatten():
+                found.setdefault(strip_array_indices(leaf.name), []).append(
+                    {"index": index, "name": leaf.name, "logId": leaf.log_id,
+                     "description": leaf.description, "userName": leaf.user_name or ""})
+                index += 1
+            all_rows.append(found)
+        by_list.append(all_rows[start:])
+    return by_list
 
 
 def _row(rows: List[RowValues], position: int) -> RowValues:
     """The values of the row at *position* - none when they could not be counted."""
     return rows[position] if position < len(rows) else {}
+
+
+def _list_tree(document: Document, part: ParameterList, rows: List[RowValues],
+               log_ids: Optional[Dict[str, List[int]]] = None) -> List[Dict[str, Any]]:
+    fixed = fixed_tags(document.config)
+    return [_node(child, child.name, {}, None, log_ids=log_ids, indices=_row(rows, i),
+                  fixed=fixed, row_prefix=prefix)
+            for i, (child, prefix) in enumerate(zip(part, document.edit_prefixes(part.parameters)))]
 
 
 def _enum_bases() -> List[Dict[str, str]]:
@@ -834,7 +817,7 @@ def _node(parameter: Parameter, path: str,
           parent_enabled: bool = True,
           owner_type: str = "",
           above: Optional[Dict[Tuple[int, ...], Tuple[str, str]]] = None,
-          fixed: Optional[Dict[str, Any]] = None
+          fixed: Optional[Dict[str, Any]] = None, row_prefix: str = ""
           ) -> Dict[str, Any]:
     """One node of the tree, as the front end wants it.
 
@@ -863,7 +846,7 @@ def _node(parameter: Parameter, path: str,
     inherited_user_name = next(iter(above.values()))[0] if above else ""
 
     return {
-        "path": path,
+        "path": row_prefix + path,
         "isField": is_field,
         "owner": owner,
         "name": parameter.name,
@@ -894,7 +877,8 @@ def _node(parameter: Parameter, path: str,
         # The ids this node's values really got, straight from flatten().  A
         # scalar has one; an array, or a field of an array of structures, has
         # one per value.
-        "logIds": (log_ids or {}).get(path, []),
+        "logIds": ([v["logId"] for v in indices[path] if v["logId"] is not None]
+                   if indices and path in indices else (log_ids or {}).get(path, [])),
         # The rows this declaration occupies in the generated table.  Empty for
         # a structure (it is not a row), for a disabled parameter, and for a
         # list that is not part of the build.
@@ -940,7 +924,7 @@ def _node(parameter: Parameter, path: str,
                            log_ids, indices,
                            bool(parameter.enable) and parent_enabled,
                            parameter.value_type_name or owner_type,
-                           inside)
+                           inside, row_prefix=row_prefix)
                      for child in parameter.children],
     }
 
