@@ -26,9 +26,14 @@ from typing import Callable, List, Tuple
 
 #: The app folder: the editor, the generator, the templates, the manuals.
 APP_DIR = Path(__file__).resolve().parent.parent
-#: The repository root - paramgen/ and the C library beside it - for the whole-tree scans.
+#: The app and its two runtime libraries live under this directory.
 ROOT_DIR = APP_DIR.parent
 sys.path.insert(0, str(APP_DIR / "src"))
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(APP_DIR))
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
 
 from pl_codegen.config import Config          # noqa: E402
 from pl_codegen.errors import DiagnosticCollector          # noqa: E402
@@ -873,10 +878,11 @@ def test_one_name_for_one_thing(_project: Path) -> None:
     # The documentation is searched too.  It is the place a stale name survives
     # longest, because nothing compiles it and nobody greps it - and a manual
     # that calls a button by a name it no longer has is worse than no manual.
-    searched = []
-    for pattern in ("*.py", "*.js", "*.c", "*.h", "*.json", "*.html"):
-        searched += [p for p in ROOT_DIR.rglob(pattern)
-                     if "__pycache__" not in p.parts and ".dist" not in p.parts]
+    roots = [APP_DIR / name for name in ("bin", "src", "templates", "tests", "docs")]
+    roots.extend((ROOT_DIR / "smart_data", ROOT_DIR / "parameter_descriptor"))
+    suffixes = (".py", ".js", ".c", ".c.in", ".h", ".json", ".html")
+    searched = [path for root in roots for path in root.rglob("*")
+                if path.is_file() and path.name.endswith(suffixes)]
 
     offences = []
     for path in searched:

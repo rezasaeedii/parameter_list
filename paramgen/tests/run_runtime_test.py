@@ -1,5 +1,6 @@
 """Compile and run the same public API contracts for each C value type."""
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,6 @@ def main() -> int:
         print(f"SKIPPED: {C_COMPILER} is required for the C runtime checks.")
         return 0
 
-    test_source = Path(__file__).with_name("runtime_api_test.c").resolve()
     with tempfile.TemporaryDirectory(prefix="pl_runtime_") as temp:
         work = Path(temp)
         (work / "chrono.h").write_text(
@@ -27,11 +27,14 @@ def main() -> int:
         cc = [C_COMPILER, "-std=c99", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
               f"-I{work}", f"-I{SMART_DATA_DIR}", f"-I{PARAMETER_DESCRIPTOR_DIR}"]
         objects = []
-        for source in [SMART_DATA_DIR / "smart_data.c",
-                       PARAMETER_DESCRIPTOR_DIR / "parameter_descriptor.c"]:
-            obj = work / (source.stem + ".o")
-            subprocess.run([*cc, "-c", source, "-o", obj], check=True)
-            objects.append(obj)
+        # Firmware builds often discover all C sources recursively. The tool's
+        # examples and test fixtures must not add a main or require generated headers.
+        for folder in (SMART_DATA_DIR, PARAMETER_DESCRIPTOR_DIR, APP_DIR / "docs" / "example",
+                       APP_DIR / "tests"):
+            for source in sorted(folder.rglob("*.c")):
+                obj = work / f"source_{len(objects)}.o"
+                subprocess.run([*cc, "-c", source, "-o", obj], check=True)
+                objects.append(obj)
 
         # Also exercise the library's weak defaults when there is no generated list.
         fallback = work / "fallback.c"
@@ -47,6 +50,8 @@ def main() -> int:
         subprocess.run([*cc, fallback, *objects, "-o", exe], check=True)
         subprocess.run([exe], check=True)
 
+        test_source = work / "runtime_api_test.c"
+        shutil.copyfile(Path(__file__).with_name("runtime_api_test.c.in"), test_source)
         for typ in VALUE_TYPES.values():
             print(f"Testing {typ.c_name} ({typ.suffix})", flush=True)
             header = work / "test_type.h"

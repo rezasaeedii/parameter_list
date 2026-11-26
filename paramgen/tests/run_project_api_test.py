@@ -22,6 +22,10 @@ APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
 sys.path.insert(0, str(APP / "src"))
 
+if __name__ == "__main__":
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
+
 from pl_codegen import app_home
 from pl_codegen.codegen.blocks.enum import Enum
 from pl_codegen.codegen.descriptor_layout import descriptor_field_order

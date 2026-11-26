@@ -26,6 +26,11 @@ import traceback
 APP = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP / "src"))
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(APP))
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
+
 from pl_codegen.app_home import (PROJECT_FILE_NAME, PROJECT_TEMPLATE,  # noqa: E402
                                  copy_lib_into)
 from pl_codegen.config import Config                                 # noqa: E402

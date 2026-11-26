@@ -1,4 +1,4 @@
-/* run_runtime_test.py supplies the type and its two public function prefixes. */
+/* run_runtime_test.py copies this fixture and supplies its per-type header. */
 #include "test_type.h"
 #include "parameter_descriptor.h"
 #include <float.h>

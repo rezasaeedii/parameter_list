@@ -17,7 +17,8 @@
   * The parameters are Airspeed, Position and RezaSaeedi of the test model. The library
   * (smart_data.*, parameter_descriptor.*) is the firmware's own; every cg_*
   * file is generated. This file is not generated: the test suite compiles and
-  * runs it against freshly generated code.
+  * runs it against freshly generated code. Define PARAMETER_LIST_BUILD_USAGE_EXAMPLE
+  * when compiling this file with that model.
   ******************************************************************************
   * @attention
   *
@@ -32,6 +33,7 @@
   */
 
 /* Includes ----------------------------------------------------------------- */
+#ifdef PARAMETER_LIST_BUILD_USAGE_EXAMPLE
 #include "parameter_list_usage_example.h"
 
 #include "cg_parameter_list.h"
@@ -222,5 +224,10 @@ uint8_t fParameterList_InitCompletedCallback(void) {
 
     return 0U;
 }
+
+#else
+/* A firmware source glob can compile this file without the example model. */
+#include <stddef.h>
+#endif /* PARAMETER_LIST_BUILD_USAGE_EXAMPLE */
 
 /* === Copyright (c) 2026 FAS === EOF === */
