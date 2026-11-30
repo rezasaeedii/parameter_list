@@ -84,6 +84,18 @@ def relative_to_root(path: Union[str, Path], root: Path) -> str:
         return candidate.as_posix()
 
 
+def resolve_sublist(entry: Union[str, Path], root: Path, model_directory: Path) -> Path:
+    """Resolve a model_files entry. Only a bare filename uses model_directory."""
+    text = str(entry)
+    candidate = Path(text).expanduser()
+    if candidate.is_absolute():
+        return candidate.resolve()
+    # Inspect the spelling before pathlib normalises "./list.xml" to "list.xml".
+    if os.path.dirname(text) or text in (".", ".."):
+        return (root / candidate).resolve()
+    return (root / model_directory / candidate).resolve()
+
+
 @dataclass
 class ProjectConfig:
     """Who this project is.
@@ -268,14 +280,8 @@ class Config:
         # what it always meant, relative to this configuration file.
         model_directory = resolve(raw_inputs.get("model_directory", "parameter_lists"))
 
-        def resolve_model(entry: str) -> Path:
-            candidate = Path(str(entry)).expanduser()
-            if candidate.is_absolute() or candidate.parent != Path("."):
-                return resolve(entry)
-            return (model_directory / candidate).resolve()
-
         inputs = InputConfig(
-            model_files=[resolve_model(entry) for entry in model_entries],
+            model_files=[resolve_sublist(entry, root, model_directory) for entry in model_entries],
             model_directory=model_directory,
         )
 

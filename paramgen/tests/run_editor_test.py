@@ -2512,6 +2512,9 @@ def test_nothing_replaces_the_open_list_in_silence(_project: Path) -> None:
     saving = app_js.split("async maySaveAndLeave(question)", 1)[1].split("\n  },", 1)[0]
     check(saving.index("confirm(") < saving.index("api.save("),
           "the merged view's helper asks before it saves")
+    adding = app_js.split("async addExistingListAt(path)", 1)[1].split("\n  },", 1)[0]
+    check(adding.index("mayLeaveTheList(") < adding.index("api.addExistingList("),
+          "cancelling the switch leaves the build unchanged")
 
 
 def test_a_problem_in_another_list_can_be_reached(_project: Path) -> None:
@@ -2905,7 +2908,7 @@ def test_smart_data_preserves_read_only_modes(work: Path) -> None:
                        "Sensor23po[0]": "PARAM_MODE_FACTORY", "Sensor23po[1]": "PARAM_MODE_FACTORY"},
           "each generated descriptor has the mode of its own declaration")
     equal(shared.read_bytes(), original, "building preserved the external sublist")
-    equal(imported.read_bytes(), original, "building preserved the imported XML")
+    equal(imported, shared, "the smart-data project links the original XML")
 
     read_back = {item.name: item.tags.get("ParamMode")
                  for item in read_xml(document.path, DiagnosticCollector()).parameters}

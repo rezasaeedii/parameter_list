@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from pl_codegen.config import (DESCRIBED_TAGS, CodegenConfig, Config, ValidationConfig,
-                               load_jsonc)
+                               load_jsonc, resolve_sublist)
 from pl_codegen.errors import CodeGeneratorError
 from pl_codegen.naming import is_reserved_keyword, is_valid_c_identifier
 
@@ -135,6 +135,7 @@ def read_settings(config_path: Path) -> Dict[str, Any]:
         values[setting.key] = value
         # an empty one is as good as missing - and Apply takes it out
         present[setting.key] = found and not (setting.empty_is_absent and value == "")
+    directory = Path(values["inputs.model_directory"]).expanduser()
     return {
         "file": str(config_path),
         "fingerprint": fingerprint(raw),
@@ -143,24 +144,9 @@ def read_settings(config_path: Path) -> Dict[str, Any]:
         # what an empty base name turns into: the first sublist's name
         "firstList": _first_list_stem(values["inputs.model_files"]),
         # which of the sublists named are really there, for the dialog to mark
-        "listsFound": {entry: list_path(config_path, values["inputs.model_directory"],
-                                        entry).is_file()
+        "listsFound": {entry: resolve_sublist(entry, config_path.parent, directory).is_file()
                        for entry in values["inputs.model_files"]},
     }
-
-
-def list_path(config_path: Path, model_directory: str, entry: str) -> Path:
-    """Where a ``model_files`` entry points - resolved as Config.load resolves it:
-    a bare name in the sublist folder, anything else from the project file."""
-    root = Path(config_path).parent
-    directory = Path(str(model_directory)).expanduser()
-    directory = directory if directory.is_absolute() else root / directory
-    candidate = Path(str(entry)).expanduser()
-    if candidate.is_absolute():
-        return candidate
-    if candidate.parent != Path("."):
-        return root / candidate
-    return directory / candidate
 
 
 def _lookup(data: Dict[str, Any], setting: Setting) -> Tuple[bool, Any]:

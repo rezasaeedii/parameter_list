@@ -396,8 +396,8 @@ def test_deleting_a_list_takes_its_structures(work):
     equal(beside.is_file(), False, "the structures file went with the list")
 
 
-def test_a_list_from_elsewhere_is_copied_in(work):
-    """A list from another project is copied in, structures and all."""
+def test_a_list_from_elsewhere_uses_its_own_types(work):
+    """Two projects open the same XML and the type library beside it."""
     first, api, first_root = new_project(work, "first")
     a_type(api, "Position", [dict(F32)])
     api.add({"parent": "", "kind": "struct"})
@@ -405,15 +405,16 @@ def test_a_list_from_elsewhere_is_copied_in(work):
     api.use_type({"path": "Home", "name": "Position"})
     first.save()
 
-    second, _api2, second_root = new_project(work, "second")
-    brought = second.add_existing_list(str(first_root / "parameter_lists" / "list.xml"))
-
-    true(brought.parent.samefile(second_root / "parameter_lists"),
-         f"the list was not copied into the project: {brought}")
-    true(types_file_for(brought).is_file(), "its structures did not come with it")
-    entries = [str(item) for item in second.config.inputs.model_files]
-    true(all(".." not in entry for entry in entries),
-         f"the project file points outside itself: {entries}")
+    second, api2, second_root = new_project(work, "second")
+    source = first_root / "parameter_lists" / "list.xml"
+    local = second_root / "parameter_lists"
+    before = set(local.iterdir())
+    linked = second.add_existing_list(str(source))
+    equal(linked, source, "the project opens the original XML")
+    equal(set(local.iterdir()), before, "linking creates no local files")
+    second.load(linked)
+    equal([row["name"] for row in api2.state({})["structTypes"]], ["Position"],
+          "the referenced sublist uses its own type library")
 
 
 
@@ -892,11 +893,7 @@ def test_an_unused_type_stays_until_it_is_deleted(work):
 
 
 def test_a_list_with_an_older_types_file_comes_whole(work):
-    """A list brought in brings its types from "<list>_structures.xml" too.  (Found testing.)
-
-    Only "<list>_types.xml" was copied, so a list whose types still had the
-    older name arrived with every structure naming a type nobody declared.
-    """
+    """Linked lists can use the legacy <list>_structures.xml filename."""
     first, api, first_root = new_project(work, "first")
     api.add_structure({"name": "Home", "type": "Position", "fields": [dict(F32)]})
     first.save()
@@ -905,7 +902,9 @@ def test_a_list_with_an_older_types_file_comes_whole(work):
 
     second, api2, _second_root = new_project(work, "second")
     brought = second.add_existing_list(str(source))
-    true(types_file_for(brought).is_file(), "its types came along, under the current name")
+    equal(brought, source, "the original list stays in place")
+    true(source.with_name("list_structures.xml").is_file(), "the legacy type file is kept")
+    true(not types_file_for(source).exists(), "linking does not rename the type file")
     second.load(brought)
     equal([row["name"] for row in api2.state({})["structTypes"]], ["Position"],
           "the brought list has its type")
@@ -974,7 +973,7 @@ CASES = [
     ("a new structure is never broken", test_a_new_parameter_is_never_a_broken_structure),
     ("a field's shape belongs to its type", test_a_fields_shape_belongs_to_the_type),
     ("deleting a list takes its structures", test_deleting_a_list_takes_its_structures),
-    ("a list from elsewhere is copied in", test_a_list_from_elsewhere_is_copied_in),
+    ("a linked list uses its own types", test_a_list_from_elsewhere_uses_its_own_types),
     ("unit and description belong to the use", test_unit_and_description_belong_to_the_use),
     ("enabling a field belongs to the type", test_enabling_a_field_belongs_to_the_type),
     ("a refused structure leaves nothing", test_a_refused_structure_leaves_nothing),

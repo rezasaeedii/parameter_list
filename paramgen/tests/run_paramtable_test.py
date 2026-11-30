@@ -595,7 +595,7 @@ def test_table_modes_reach_smart_data(work):
     rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint32_t\)(\w+),', source)
     equal(dict(rows), modes, "the C descriptor of each imported row")
     equal(shared.read_bytes(), original, "the parameter-table source XML")
-    equal(imported.read_bytes(), original, "the XML copied into the smart-data project")
+    equal(imported, shared, "both projects reference the same XML")
 
 
 def cells_of(line: str):
@@ -1086,15 +1086,18 @@ def test_an_existing_file_must_name_a_sub_system(work):
     equal(document.config.inputs.model_files, build_before,
           "and the build is still unchanged")
 
-    # A copy that would have had to be renamed - sys_rhs_paramTable_2.xml -
-    # would name no sub-system: refused before anything is copied.
+    # A same-name file on disk is allowed. Only active subsystems must be unique.
     (folder / "sys_rhs_paramTable.xml").write_text(EMPTY_LIST, encoding="utf-8")
     elsewhere = work / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "sys_rhs_paramTable.xml").write_text(EMPTY_LIST, encoding="utf-8")
     files_before = sorted(item.name for item in folder.iterdir())
     answer = api.add_existing_list({"path": str(elsewhere / "sys_rhs_paramTable.xml")})
-    equal(answer["ok"], False, f"a clash in the list folder is refused: {answer}")
+    true(answer["ok"], f"the external subsystem can be linked: {answer}")
+    equal(pathlib.Path(answer["path"]), elsewhere / "sys_rhs_paramTable.xml",
+          "the external file is used in place")
+    answer = api.add_existing_list({"path": str(folder / "sys_rhs_paramTable.xml")})
+    equal(answer["ok"], False, "two active files for one subsystem are refused")
     equal(sorted(item.name for item in folder.iterdir()), files_before,
           "and nothing was copied")
 

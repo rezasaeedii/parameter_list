@@ -30,6 +30,7 @@ from pl_codegen import app_home
 from pl_codegen.codegen.blocks.enum import Enum
 from pl_codegen.codegen.descriptor_layout import descriptor_field_order
 from pl_codegen.codegen.literals import unsigned_literal
+from pl_codegen.config import load_jsonc
 from pl_codegen.errors import DiagnosticCollector
 from pl_codegen.layout.tag_offset import build_offset_map
 from pl_codegen.logging_utils import colour_supported
@@ -41,6 +42,7 @@ from pl_codegen.validation.rules.name_rules import _fields_of
 from pl_codegen.validation.rules.rule_base import dotted_names, enabled_structs
 from pl_codegen.validation.validator import Validator
 from pl_codegen.xml_model.xml_reader import read_xml
+from pl_codegen.xml_model.xml_writer import write_xml
 from pl_gui import browser, server
 from pl_gui.config_file import rewrite_model_files
 from pl_gui.workspace import Workspace
@@ -60,6 +62,87 @@ class ProjectApiTest(unittest.TestCase):
         add(api, document, "Signal")
         document.save()
         return document, root
+
+    def test_existing_sublists_keep_their_paths_across_a_project_move(self):
+        tree = self.work / "team files"
+        document, api, root = new_project(tree / "firmware", lists=("main",),
+                                          output_format="smart_data", code_directory="generated")
+        local = document.path
+        add(api, document, "LocalSignal")
+        document.save()
+        local_xml = local.read_bytes()
+        paths = ["./main.xml", "../main.xml", "../../shared lists/main.xml"]
+        for i, entry in enumerate(paths):
+            source = (root / entry).resolve()
+            source.parent.mkdir(parents=True, exist_ok=True)
+            write_xml(model(value(f"SharedSignal{i}")), source, emit_timestamp=False)
+            before = source.read_bytes()
+            self.assertEqual(api.browse({"directory": entry})["selected"], str(source))
+            self.assertTrue(api.inspect_list({"path": entry})["ok"])
+            self.assertEqual(api.add_existing_list({"path": entry})["path"], str(source))
+            self.assertTrue(api.add_existing_list({"path": f'"{source}"'})["alreadyInBuild"])
+            self.assertTrue(api.open_file({"path": entry})["ok"])
+            self.assertEqual(document.path, source)
+            self.assertEqual(source.read_bytes(), before)
+        entries = ["main.xml", *paths]
+        self.assertEqual(load_jsonc(document.config.path)["inputs"]["model_files"], entries)
+        self.assertEqual(api.project_settings({})["listsFound"], dict.fromkeys(entries, True))
+        self.assertEqual([row["reference"] for row in api.lists({})["lists"]], entries)
+        beside = root / "main.xml"
+        renamed = beside.rename(root / "temporarily moved.xml")
+        found = api.project_settings({})["listsFound"]
+        self.assertTrue(found["main.xml"])
+        self.assertFalse(found["./main.xml"])
+        renamed.rename(beside)
+        self.assertEqual(list(local.parent.glob("main*.xml")), [local])
+        self.assertEqual(local.read_bytes(), local_xml)
+
+        config = document.config.path.relative_to(tree)
+        new_tree = tree.rename(self.work / "relocated")
+        reopened = Workspace(self.work / "recent.json").open(new_tree / config)
+        root = reopened.config.path.parent
+        expected = [root / "parameter_lists/main.xml"] + [(root / entry).resolve() for entry in paths]
+        self.assertEqual(reopened.config.inputs.model_files, expected)
+        built = reopened.generate()
+        self.assertTrue(built["success"], built)
+        self.assertEqual(built["count"], len(expected))
+        checked = subprocess.run([sys.executable, str(APP / "bin/run.py"), "generate",
+                                  "-c", str(reopened.config.path), "--check"], cwd=self.work,
+                                 capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        reopened.remove_list(paths[-1])
+        self.assertTrue(expected[-1].is_file())
+        self.assertEqual(reopened.config.inputs.model_files, expected[:-1])
+
+    def test_shared_edits_and_missing_files(self):
+        document, api, root = new_project(self.work, lists=("main",), output_format="smart_data",
+                                          code_directory="generated")
+        source = (self.work / "shared.xml").resolve()
+        entry = "../shared.xml"
+        write_xml(model(value("Original")), source, emit_timestamp=False)
+        self.assertEqual(api.add_existing_list({"path": str(source)})["path"], str(source))
+        self.assertTrue(api.open_file({"path": entry})["ok"])
+        document.update("Original", {"name": "Edited"})
+        self.assertTrue(api.save({})["ok"])
+        self.assertIsNotNone(read_xml(source, DiagnosticCollector()).find("Edited"))
+        write_xml(model(value("UpdatedOnDisk"), value("Second")), source, emit_timestamp=False)
+        before = source.read_bytes()
+        built = api.generate({})
+        self.assertTrue(built["success"], built)
+        self.assertEqual(built["count"], 2)
+        self.assertEqual(source.read_bytes(), before)
+        source.unlink()
+        self.assertFalse(api.generate({})["success"])
+        self.assertFalse(source.exists())
+        self.assertFalse(api.open_file({"path": entry})["ok"])
+        self.assertIsNotNone(document.model.find("Edited"))
+        rewrite_model_files(document.config.path, [entry])
+        missing = api.workspace.open(document.config.path)
+        self.assertIsNone(missing.path)
+        self.assertTrue(any("shared.xml" in issue["message"] for issue in missing.load_problems))
+        self.assertFalse(api.generate({})["success"])
+        self.assertFalse(source.exists())
+        self.assertFalse((root / "parameter_lists/shared.xml").exists())
 
     def test_declarations_and_flattened_values(self):
         rack = struct("Rack34", field("Samples", array_size=2), array_size=2)
