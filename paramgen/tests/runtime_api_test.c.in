@@ -108,12 +108,12 @@ static int test_smart_data(void) {
 
     CHECK(SD(SetDefaultValue)(&data, &one) == eSMART_DATA_OK);
     CHECK(SD(GetDefaultValue)(&data, &out) == eSMART_DATA_OK && out == one);
-    CHECK(SD(Rst)(NULL) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(Rst)(&data) == eSMART_DATA_OK);
+    CHECK(SD(Reset)(NULL) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(Reset)(&data) == eSMART_DATA_OK);
     CHECK(data.Value == one && !SD(HasBeenWrittenSoFar)(&data));
     CHECK(data._core.TimestampUs == 0 && data._core.LastReadTimestampUs == 0);
     CHECK(data._core.ReadWriteStatus.UserFlags == UINT32_MAX && fSmartData_GetType(&data) == TYPE_ID);
-    CHECK(SD(Rst)(&data) == eSMART_DATA_OK);
+    CHECK(SD(Reset)(&data) == eSMART_DATA_OK);
     CHECK(SD(ReadIfIsNewForId)(&data, &out, eSMART_DATA_USER_ID_32) == eSMART_DATA_OK && out == one);
     CHECK(SD(ReadIfIsNewForId)(&data, &out, eSMART_DATA_USER_ID_32) == eSMART_DATA_ERROR_NO_NEW_DATA);
     CHECK(SD(ReadIfIsNewForIdAndGetTimestamp)(&data, &out, eSMART_DATA_USER_ID_1, NULL)
@@ -130,9 +130,9 @@ static int test_descriptor(void) {
     uint64_t stamp = 0;
     bool_t written = TRUE;
     CHECK(construct(&data, zero) == eSMART_DATA_OK);
-    CHECK(PL(Rst)(3) == ePARAMETER_DESCRIPTOR_ERROR_INDEX);
-    CHECK(PL(Rst)(1) == ePARAMETER_DESCRIPTOR_ERROR_TYPE);
-    CHECK(PL(Rst)(2) == ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE);
+    CHECK(PL(Reset)(3) == ePARAMETER_DESCRIPTOR_ERROR_INDEX);
+    CHECK(PL(Reset)(1) == ePARAMETER_DESCRIPTOR_ERROR_TYPE);
+    CHECK(PL(Reset)(2) == ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE);
     CHECK(PL(Read)(2, &out) == ePARAMETER_DESCRIPTOR_ERROR_NULL_REFERENCE);
     CHECK(PL(Write)(1, one) == ePARAMETER_DESCRIPTOR_ERROR_TYPE);
     CHECK(PL(Read)(0, NULL) == ePARAMETER_DESCRIPTOR_ERROR_READ);
@@ -171,7 +171,7 @@ static int test_descriptor(void) {
     CHECK(PL(WriteAndNotify)(0, one) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(notifications == 1 && lastSender == &rows[0] && lastArgs == NULL);
     CHECK(PL(HasBeenWrittenSoFar)(0, &written) == ePARAMETER_DESCRIPTOR_OK && written);
-    CHECK(PL(Rst)(0) == ePARAMETER_DESCRIPTOR_OK);
+    CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(PL(Read)(0, &out) == ePARAMETER_DESCRIPTOR_OK && out == zero);
     CHECK(PL(HasBeenWrittenSoFar)(0, &written) == ePARAMETER_DESCRIPTOR_OK && !written);
     CHECK(PL(GetTimestamp)(0, &stamp) == ePARAMETER_DESCRIPTOR_OK && stamp == 0);
@@ -195,7 +195,7 @@ static int test_limits(void) {
     CHECK(SD(SetDefaultValue)(&data, &outside) == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE);
     CHECK(PL(WriteAndNotify)(0, outside) == ePARAMETER_DESCRIPTOR_ERROR_WRITE);
     CHECK(data.Value == eight && data._core.TimestampUs == 80 && notifications == before);
-    CHECK(PL(Rst)(0) == ePARAMETER_DESCRIPTOR_OK);
+    CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(SD(Verify)(&data) == eSMART_DATA_OK && data.Value == four);
     CHECK(SD(GetDefaultValue)(&data, &out) == eSMART_DATA_OK && out == four);
     CHECK(SD(GetResolution)(&data, &out) == eSMART_DATA_OK && out == two);
@@ -214,7 +214,7 @@ static int test_limits(void) {
     /* The stored default is still used if the application later narrows the range. */
     CHECK(SD(SetMinValue)(&data, &eight) == eSMART_DATA_OK);
     CHECK(SD(Write)(&data, &eight) == eSMART_DATA_OK);
-    CHECK(SD(Rst)(&data) == eSMART_DATA_OK && data.Value == four);
+    CHECK(SD(Reset)(&data) == eSMART_DATA_OK && data.Value == four);
     CHECK(SD(Verify)(&data) == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE);
     return 0;
 }
@@ -245,14 +245,14 @@ static int test_nan(void) {
     CHECK(SD(Read)(&data, &out) == eSMART_DATA_OK && isnan(out));
     CHECK(SD(Verify)(&data) == eSMART_DATA_OK);
     CHECK(SD(SetDefaultValue)(&data, &zero) == eSMART_DATA_OK);
-    CHECK(PL(Rst)(0) == ePARAMETER_DESCRIPTOR_OK && data.Value == zero);
+    CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK && data.Value == zero);
     CHECK(SD(Write)(&data, &missing) == eSMART_DATA_OK);
     CHECK(PL(WriteWithTimestampUs)(0, missing, 125) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(PL(ReadAndGetTimestampUs)(0, &out, &stamp) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(isnan(out) && stamp == 125);
     CHECK(SD(SetDefaultValue)(&data, &missing) == eSMART_DATA_OK);
     CHECK(PL(Write)(0, zero) == ePARAMETER_DESCRIPTOR_OK);
-    CHECK(PL(Rst)(0) == ePARAMETER_DESCRIPTOR_OK);
+    CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK);
     CHECK(isnan(data.Value) && data._core.TimestampUs == 0 && !SD(HasBeenWrittenSoFar)(&data));
 
     CHECK(SD(SetMinValue)(&data, &missing) == eSMART_DATA_OK);

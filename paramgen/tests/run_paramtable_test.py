@@ -1266,7 +1266,7 @@ def test_a_hand_written_address_is_checked(work):
 def test_none_is_the_first_mode(work):
     """PARAM_MODE_NONE is a mode of its own, first in the shipped list.  (Asked for.)
 
-    It is written with the number the list gives it - ``-1`` in the shipped
+    It is written with the number the list gives it - ``0`` in the shipped
     one. A parameter table lets the user edit the mode of each row.
     """
     equal(default_choices()["paramModes"][0], "PARAM_MODE_NONE", "first in the shipped list")

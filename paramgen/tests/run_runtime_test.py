@@ -44,7 +44,7 @@ def main() -> int:
             'int main(void) {\n'
             '    fParameterDescriptor_ParameterWriteCompletedCallback(NULL, NULL);\n'
             '    return fParameterList_GetByIndex(0) != NULL\n'
-            '        || fParameterList_B8_Rst(0) != ePARAMETER_DESCRIPTOR_ERROR_INDEX;\n'
+            '        || fParameterList_B8_Reset(0) != ePARAMETER_DESCRIPTOR_ERROR_INDEX;\n'
             '}\n', encoding="utf-8")
         exe = work / "runtime_test.exe"
         subprocess.run([*cc, fallback, *objects, "-o", exe], check=True)
