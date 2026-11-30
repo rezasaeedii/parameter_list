@@ -142,25 +142,25 @@ extern "C" {
 
 /* Values of the 'PARAM MODES' drop-down list (kept where already defined) */
 #ifndef PARAM_MODE_NONE
-#define PARAM_MODE_NONE          (-1)
+#define PARAM_MODE_NONE          (0U)
 #endif
 #ifndef PARAM_MODE_USER
-#define PARAM_MODE_USER          (0U)
+#define PARAM_MODE_USER          (1U)
 #endif
 #ifndef PARAM_MODE_READ_ONLY
-#define PARAM_MODE_READ_ONLY     (1U)
+#define PARAM_MODE_READ_ONLY     (2U)
 #endif
 #ifndef PARAM_MODE_PRODUCT_TYPE
-#define PARAM_MODE_PRODUCT_TYPE  (2U)
+#define PARAM_MODE_PRODUCT_TYPE  (3U)
 #endif
 #ifndef PARAM_MODE_FACTORY
-#define PARAM_MODE_FACTORY       (3U)
+#define PARAM_MODE_FACTORY       (4U)
 #endif
 #ifndef PARAM_MODE_CALIB
-#define PARAM_MODE_CALIB         (4U)
+#define PARAM_MODE_CALIB         (5U)
 #endif
 #ifndef PARAM_MODE_TEMPORARY
-#define PARAM_MODE_TEMPORARY     (5U)
+#define PARAM_MODE_TEMPORARY     (6U)
 #endif
 
 /* Exported macros ---------------------------------------------------------- */

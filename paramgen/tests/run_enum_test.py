@@ -489,7 +489,7 @@ int main(void) {
                     == eSMART_DATA_ERROR_VALUE_OUT_OF_RANGE, "9, past the last value");
     failed += check(fSmartData_U8_Read(&Cg_SmartData_FlightMode, &mode) == eSMART_DATA_OK
                     && mode == FLIGHT_MODE_LAND, "the value stays FLIGHT_MODE_LAND");
-    failed += check(fParameterList_U8_Rst(FLIGHT_MODE) == ePARAMETER_DESCRIPTOR_OK
+    failed += check(fParameterList_U8_Reset(FLIGHT_MODE) == ePARAMETER_DESCRIPTOR_OK
                     && fParameterList_U8_Read(FLIGHT_MODE, &mode) == ePARAMETER_DESCRIPTOR_OK
                     && mode == FLIGHT_MODE_HOLD, "reset restores the enum default");
     mode = 3U;

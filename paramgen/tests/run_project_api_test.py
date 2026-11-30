@@ -142,6 +142,22 @@ class ProjectApiTest(unittest.TestCase):
         self.assertFalse(source.exists())
         self.assertFalse((root / "parameter_lists/shared.xml").exists())
 
+    def test_standard_parameter_mode_numbers_in_both_generated_headers(self):
+        names = ["NONE", "USER", "READ_ONLY", "PRODUCT_TYPE", "FACTORY", "CALIB", "TEMPORARY"]
+        expected = {"PARAM_MODE_" + name: i for i, name in enumerate(names)}
+        for fmt, header in [("smart_data", "cg_parameter_list_defines.h"),
+                            ("param_table", "nsrParamTables.h")]:
+            with self.subTest(format=fmt), patch("pl_codegen.choices.CHOICES_FILE", self.work / "choices.json"):
+                document, api, root = new_project(self.work, fmt, output_format=fmt, code_directory="generated")
+                add(api, document, "PR_SIGNAL", tags={"ParamMode": "PARAM_MODE_FACTORY"})
+                document.save()
+                self.assertEqual(dict(document.model.defines.numbered("PARAM MODES")), expected)
+                result = document.generate()
+                self.assertTrue(result["success"], result)
+                text = (root / "generated" / header).read_text(encoding="utf-8")
+                macros = re.findall(r"^#define\s+(PARAM_MODE_\w+)\s+\((-?\d+)U?\)$", text, re.M)
+                self.assertEqual({name: int(number) for name, number in macros}, expected)
+
     def test_declarations_and_flattened_values(self):
         rack = struct("Rack34", field("Samples", array_size=2), array_size=2)
         items = model(rack, value("Weight", value_type_name="float32_t"), value("Retired", enable=False))

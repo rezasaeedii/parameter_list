@@ -98,12 +98,12 @@ PARAMETER_LIST_WEAK const sParameterDescriptor *fParameterList_GetByIndex(uint16
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_B8_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_B8_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_B8, pDesc);
 
-    if (fSmartData_B8_Rst((sSmartDataB8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_B8_Reset((sSmartDataB8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -526,12 +526,12 @@ eParameterDescriptorStatus fParameterList_B8_GetTimestamp(uint16_t index, uint64
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_U8_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_U8_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U8, pDesc);
 
-    if (fSmartData_U8_Rst((sSmartDataU8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_U8_Reset((sSmartDataU8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -953,12 +953,12 @@ eParameterDescriptorStatus fParameterList_U8_GetTimestamp(uint16_t index, uint64
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_I8_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_I8_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I8, pDesc);
 
-    if (fSmartData_I8_Rst((sSmartDataI8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_I8_Reset((sSmartDataI8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1380,12 +1380,12 @@ eParameterDescriptorStatus fParameterList_I8_GetTimestamp(uint16_t index, uint64
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_U16_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_U16_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U16, pDesc);
 
-    if (fSmartData_U16_Rst((sSmartDataU16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_U16_Reset((sSmartDataU16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1807,12 +1807,12 @@ eParameterDescriptorStatus fParameterList_U16_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_I16_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_I16_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I16, pDesc);
 
-    if (fSmartData_I16_Rst((sSmartDataI16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_I16_Reset((sSmartDataI16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2234,12 +2234,12 @@ eParameterDescriptorStatus fParameterList_I16_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_U32_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_U32_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U32, pDesc);
 
-    if (fSmartData_U32_Rst((sSmartDataU32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_U32_Reset((sSmartDataU32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2661,12 +2661,12 @@ eParameterDescriptorStatus fParameterList_U32_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_I32_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_I32_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I32, pDesc);
 
-    if (fSmartData_I32_Rst((sSmartDataI32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_I32_Reset((sSmartDataI32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3088,12 +3088,12 @@ eParameterDescriptorStatus fParameterList_I32_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_U64_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_U64_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_U64, pDesc);
 
-    if (fSmartData_U64_Rst((sSmartDataU64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_U64_Reset((sSmartDataU64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3515,12 +3515,12 @@ eParameterDescriptorStatus fParameterList_U64_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_I64_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_I64_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_I64, pDesc);
 
-    if (fSmartData_I64_Rst((sSmartDataI64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_I64_Reset((sSmartDataI64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3942,12 +3942,12 @@ eParameterDescriptorStatus fParameterList_I64_GetTimestamp(uint16_t index, uint6
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-eParameterDescriptorStatus fParameterList_F32_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_F32_Reset(uint16_t index) {
 
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_F32, pDesc);
 
-    if (fSmartData_F32_Rst((sSmartDataF32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
+    if (fSmartData_F32_Reset((sSmartDataF32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4378,12 +4378,12 @@ eParameterDescriptorStatus fParameterList_F32_GetTimestamp(uint16_t index, uint6
 *         ePARAMETER_DESCRIPTOR_ERROR_TYPE if that parameter is not
 *         a float64_t.
 */
-eParameterDescriptorStatus fParameterList_F64_Rst(uint16_t index) {
+eParameterDescriptorStatus fParameterList_F64_Reset(uint16_t index) {
     
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_F64, pDesc);
 
-    if(fSmartData_F64_Rst((sSmartDataF64*)(pDesc->pSmartData)) != eSMART_DATA_OK) {
+    if(fSmartData_F64_Reset((sSmartDataF64*)(pDesc->pSmartData)) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
 

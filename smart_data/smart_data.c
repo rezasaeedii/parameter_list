@@ -575,7 +575,7 @@ eSmartDataStatus fSmartData_B8_Ctor(sSmartDataB8 * const me, bool_t defaultVal) 
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_B8_Rst(sSmartDataB8 * const me) {
+eSmartDataStatus fSmartData_B8_Reset(sSmartDataB8 * const me) {
 
     RESET_VALUE_(me);
     me->_core.fpIsValueValid = NULL;
@@ -927,7 +927,7 @@ eSmartDataStatus fSmartData_U8_Ctor(sSmartDataU8 * const me, uint8_t minVal, uin
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_U8_Rst(sSmartDataU8 * const me) {
+eSmartDataStatus fSmartData_U8_Reset(sSmartDataU8 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -1385,7 +1385,7 @@ eSmartDataStatus fSmartData_I8_Ctor(sSmartDataI8 * const me, int8_t minVal, int8
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_I8_Rst(sSmartDataI8 * const me) {
+eSmartDataStatus fSmartData_I8_Reset(sSmartDataI8 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -1843,7 +1843,7 @@ eSmartDataStatus fSmartData_U16_Ctor(sSmartDataU16 * const me, uint16_t minVal, 
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_U16_Rst(sSmartDataU16 * const me) {
+eSmartDataStatus fSmartData_U16_Reset(sSmartDataU16 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -2300,7 +2300,7 @@ eSmartDataStatus fSmartData_I16_Ctor(sSmartDataI16 * const me, int16_t minVal, i
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_I16_Rst(sSmartDataI16 * const me) {
+eSmartDataStatus fSmartData_I16_Reset(sSmartDataI16 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -2757,7 +2757,7 @@ eSmartDataStatus fSmartData_U32_Ctor(sSmartDataU32 * const me, uint32_t minVal, 
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_U32_Rst(sSmartDataU32 * const me) {
+eSmartDataStatus fSmartData_U32_Reset(sSmartDataU32 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -3214,7 +3214,7 @@ eSmartDataStatus fSmartData_I32_Ctor(sSmartDataI32 * const me, int32_t minVal, i
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_I32_Rst(sSmartDataI32 * const me) {
+eSmartDataStatus fSmartData_I32_Reset(sSmartDataI32 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -3671,7 +3671,7 @@ eSmartDataStatus fSmartData_U64_Ctor(sSmartDataU64 * const me, uint64_t minVal, 
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_U64_Rst(sSmartDataU64 * const me) {
+eSmartDataStatus fSmartData_U64_Reset(sSmartDataU64 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -4128,7 +4128,7 @@ eSmartDataStatus fSmartData_I64_Ctor(sSmartDataI64* const me, int64_t minVal, in
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_I64_Rst(sSmartDataI64 * const me) {
+eSmartDataStatus fSmartData_I64_Reset(sSmartDataI64 * const me) {
 
     RESET_VALUE_(me);
     return eSMART_DATA_OK;
@@ -4583,7 +4583,7 @@ eSmartDataStatus fSmartData_F32_Ctor(sSmartDataF32* const me, float32_t minVal, 
     return eSMART_DATA_OK;
 }
 
-eSmartDataStatus fSmartData_F32_Rst(sSmartDataF32 * const me) {
+eSmartDataStatus fSmartData_F32_Reset(sSmartDataF32 * const me) {
 
     RESET_VALUE_(me);
     me->_core.fpIsValueValid = NULL;
@@ -5044,7 +5044,7 @@ eSmartDataStatus fSmartData_F64_Ctor(sSmartDataF64 * const me, float64_t minVal,
  * @param me Pointer to the smart data object.
  * @return eSmartDataStatus Status of the reset operation.
  */
-eSmartDataStatus fSmartData_F64_Rst(sSmartDataF64 * const me) {
+eSmartDataStatus fSmartData_F64_Reset(sSmartDataF64 * const me) {
 
     RESET_VALUE_(me);
     me->_core.fpIsValueValid = NULL;

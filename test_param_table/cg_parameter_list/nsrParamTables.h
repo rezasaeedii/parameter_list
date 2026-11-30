@@ -27,13 +27,13 @@
 
 //ADD_PARAM(data type, TYPE_ENUM, PR_NAME, "gs name", SYS_NAME, param index, default value, min, max, resolution, mode (0 is recommended), address (0 :: auto), "description")
 
-#define PARAM_MODE_NONE             (-1)
-#define PARAM_MODE_USER             (0)
-#define PARAM_MODE_READ_ONLY        (1)
-#define PARAM_MODE_PRODUCT_TYPE     (2)
-#define PARAM_MODE_FACTORY          (3)
-#define PARAM_MODE_CALIB            (4)
-#define PARAM_MODE_TEMPORARY        (5)
+#define PARAM_MODE_NONE             (0)
+#define PARAM_MODE_USER             (1)
+#define PARAM_MODE_READ_ONLY        (2)
+#define PARAM_MODE_PRODUCT_TYPE     (3)
+#define PARAM_MODE_FACTORY          (4)
+#define PARAM_MODE_CALIB            (5)
+#define PARAM_MODE_TEMPORARY        (6)
 
 #if DESIRED_SUB_SYSTEM == SYS_NAV || DESIRED_SUB_SYSTEM == SYS_ALL
 ADD_PARAM(float   , TYPE_FLOAT , PR_NAV_AIRSPEED      , "Nav Airspeed"      , SYS_NAV     , 0, 0.0    , 0.0        , 120.0        , 0.1  , PARAM_MODE_READ_ONLY, 0, "Indicated airspeed.")
