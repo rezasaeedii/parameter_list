@@ -8,7 +8,9 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from ...model.defines import GENERATED_DEFINES
+from ...model.parameter_list import index_groups
 from ...model.tags import TAG_REGISTRY
+from ...naming import index_macro
 from ..literals import define_number_literal
 from .file_builder import FileBuilder
 
@@ -94,16 +96,19 @@ class ParameterListDefinesHeader(FileBuilder):
     # -- the define blocks -----------------------------------------------
     def _index_entries(self) -> List[Tuple[str, str, Optional[str]]]:
         entries: List[Tuple[str, str, Optional[str]]] = []
-        for index, parameter in enumerate(self.parameters):
+        prefix = self.config.codegen.index_define_prefix
+        for index, (parameter, groups) in enumerate(index_groups(self.parameters)):
             comment = parameter.value_type_name or ""
-            # Each element is its own index now, so the comment says which
-            # element of which declaration it is rather than a count.
             if parameter.declared_array_size > 1:
-                comment += f" (element {parameter.element_index}"                            f" of {parameter.declared_array_size})"
+                comment += f" (element {parameter.element_index} of {parameter.declared_array_size})"
             unit = self.unit_of(parameter)
             if unit:
                 comment += f" [{unit}]"
-            entries.append((self.index_of(parameter), f"({index}U)", comment.strip() or None))
+            number = f"({index}U)"
+            for path in groups:
+                note = comment if parameter.name == f"{path}[0]" else f"First index of '{path}'"
+                entries.append((index_macro(path, prefix), number, note))
+            entries.append((self.index_of(parameter), number, comment.strip() or None))
         return entries
 
     def _array_size_entries(self) -> List[Tuple[str, str, Optional[str]]]:

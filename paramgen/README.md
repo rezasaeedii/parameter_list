@@ -60,10 +60,15 @@ what order, **what kind of code it generates** and where that goes.
 
 The parameter sublists are the same XML either way, so a sublist can be used by
 both — but `param_table` has no structures, arrays or enumerations, so a sublist using
-them is an error there and fine in the other. Every path in
-it is relative to the file itself, so the folder can be moved or handed on. Each
-parameter sublist `foo.xml` carries its structure types and enumerations beside it
-in `foo_types.xml`, so a sublist can be taken into another project intact.
+them is an error there and fine in the other.
+
+**Add an existing parameter sublist** links the XML you choose. Edits are saved
+to that file, and its structure types and enumerations are read beside it from
+`foo_types.xml` for a sublist named `foo.xml`. In `inputs.model_files`, a bare
+`foo.xml` uses `inputs.model_directory`, `./foo.xml` is beside the project file,
+and `../foo.xml` is in its parent folder. Moving the project and its shared
+sublists together preserves these relative paths. A file on another Windows
+drive uses its absolute path.
 
 In a smart-data project, **ParamMode** is read-only. A new parameter starts at
 `PARAM_MODE_NONE`. An imported parameter keeps its stored mode in the editor

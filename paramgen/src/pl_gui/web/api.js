@@ -38,7 +38,11 @@ const api = {
   /* the system's own Open / Browse dialog; see native_dialog.py */
   choose(what, start)        { return this.call("choose", { what, start: start || "" }); },
 
-  open(path)                 { return this.call("open", { path }); },
+  async open(path) {
+    const result = await this.call("open", { path });
+    if (!result.ok) throw new Error(result.message);
+    return result;
+  },
   save(path)                 { return this.call("save", { path }); },
   add(parent, kind)          { return this.call("add", { parent, kind }); },
   addStructure(name, type, fields) {

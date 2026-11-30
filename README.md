@@ -22,6 +22,13 @@ The generated code can be integrated with the `smart_data` and
 target application. Open a sample project in the editor (`paramgen/run.bat`,
 **Project ▾ ▸ Open project…**) to see a complete one.
 
+Both sample projects are optional. Run `paramgen/run.bat tests` on Windows
+or `paramgen/run.sh tests` on Linux/macOS to generate and compile the test
+models in temporary folders. Firmware supplies `chrono.h` for Smart Data.
+To build `paramgen/docs/example/parameter_list_usage_example.c` with its
+matching generated model, define `PARAMETER_LIST_BUILD_USAGE_EXAMPLE` for
+that source file.
+
 ## Documentation
 
 The main application documentation is located in:

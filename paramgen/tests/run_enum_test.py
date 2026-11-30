@@ -29,6 +29,10 @@ ROOT = APP.parent
 sys.path.insert(0, str(APP / "src"))
 sys.path.insert(0, str(APP))
 
+if __name__ == "__main__":
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
+
 import pl_codegen.choices as choices                                 # noqa: E402
 from pl_codegen.app_home import SNIPPET_FILE                         # noqa: E402
 from pl_codegen.config import Config                                 # noqa: E402

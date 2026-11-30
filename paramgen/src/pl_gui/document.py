@@ -10,15 +10,15 @@ import contextlib
 import copy
 import os
 import re
-import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple, Union
 
 from pl_codegen.choices import load_choices, parse_numbered, save_choices
 from pl_codegen.codegen.files import apply_fixed_tags, fixed_tags
 from pl_codegen.codegen.files.param_table_h import ADDRESS_MAX, READ_ONLY_TAGS, system_of
-from pl_codegen.config import FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config, relative_to_root
+from pl_codegen.config import (FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config, relative_to_root,
+                               resolve_sublist)
 from pl_codegen.errors import CodeGeneratorError, DiagnosticCollector, Severity, SourceLocation
 from pl_codegen.layout.tag_offset import reserved_log_ids
 from pl_codegen.model.defines import (COLUMN_SYSTEM_NAMES, COLUMN_TYPES, GENERATED_DEFINES,
@@ -168,7 +168,7 @@ class Document:
             target = config.inputs.model_file
         self.config = config
         self.path = target
-        self.load(target)
+        self.load()
 
     def check_new_build(self, build: List[Path]) -> None:
         """Refuse a build a parameter-table project could not generate - the same
@@ -177,21 +177,37 @@ class Document:
                   if not any(_same_file(path, old) for old in self.config.inputs.model_files)]
         self._admit_to_the_build(build, adding)
 
-    def load(self, path: Optional[Path] = None) -> List[Dict[str, object]]:
+    def _sublist_path(self, entry: Union[str, Path]) -> Path:
+        # Windows Explorer's "Copy as path" encloses filenames in quotes.
+        text = str(entry).strip().strip('"')
+        return resolve_sublist(text, self.config.path.parent, self.list_directory())
+
+    def _sublist_reference(self, path: Path) -> str:
+        if path.parent == self.list_directory():
+            return path.name
+        root = self.config.path.parent
+        if path.parent == root:
+            return "./" + path.name
+        return relative_to_root(path, root)
+
+    def load(self, path: Optional[Union[str, Path]] = None) -> List[Dict[str, object]]:
         """Read the XML model, and the project file around it.
 
         Both, because "Reload" means the project as it is on disk - not the
         parameter list on disk inside the settings this session started with.
         """
         broken_project = self.reread_project()
-        target = Path(path) if path else self.path
+        target = self._sublist_path(path) if path else self.path or self.config.inputs.model_file
         diagnostics = DiagnosticCollector()
-        if target is not None and target.is_file():
+        if target is not None and (path or target.is_file()):
             self.model = read_xml(target, diagnostics)
             self.path = target
         else:
             self.model = ParameterList()
-            self.path = target
+            self.path = None
+            if target is not None:
+                diagnostics.error("CFG002", f"The parameter sublist '{target}' does not exist.",
+                                  SourceLocation(file=str(target)))
         self._ensure_defines()
         self._undo.clear()
         self._redo.clear()
@@ -233,8 +249,8 @@ class Document:
         self._saved_text = self._file_text()
         return self.load_problems
 
-    def save(self, path: Optional[Path] = None) -> Path:
-        target = Path(path) if path else self.path
+    def save(self, path: Optional[Union[str, Path]] = None) -> Path:
+        target = self._sublist_path(path) if path else self.path
         if target is None:
             raise ValueError(NO_LIST)
         self._stamp_system_names(target)
@@ -1158,6 +1174,7 @@ class Document:
             "path": str(path),
             "name": path.stem,
             "file": path.name,
+            "reference": self._sublist_reference(path),
             "selected": selected,
             "order": order,
             "exists": path.is_file(),
@@ -1282,11 +1299,10 @@ class Document:
         Returns what the dialog needs to show: whether it fits, why not if it
         does not, and a short summary of what is inside if it does.
         """
-        candidate = Path(path).expanduser()
         if not str(path).strip():
             return {"ok": False, "reason": "No file name given."}
         try:
-            candidate = candidate.resolve()
+            candidate = self._sublist_path(path)
         except OSError as error:
             return {"ok": False, "reason": f"Cannot read that path: {error}"}
 
@@ -1314,9 +1330,10 @@ class Document:
         # already in the build, a name that is not a sub-system - after OK.
         in_build = any(_same_file(candidate, item) for item in self.config.inputs.model_files)
         if not in_build:
-            refusal = self._why_not_added(candidate)
-            if refusal:
-                return {"ok": False, "path": str(candidate), "reason": refusal}
+            try:
+                self.check_new_build([*self.config.inputs.model_files, candidate])
+            except ValueError as error:
+                return {"ok": False, "path": str(candidate), "reason": str(error)}
 
         structures = sum(1 for node in model.walk() if node.is_struct)
         # A file that parses can still have something to say about itself -
@@ -1350,18 +1367,7 @@ class Document:
         }
 
     def add_existing_list(self, path: str) -> Path:
-        """Take an existing parameter list into the build - copying it in.
-
-        A list from another project is **copied** into this one, together with
-        the structures file beside it.  That is what keeps a project a folder
-        you can move: every list it builds lives inside it, so its project file
-        never has to point at somewhere else on the machine, and the two
-        projects go on being independent - editing this copy cannot change what
-        the other project generates.
-
-        A list already inside this project is simply added to the build; there
-        is nothing to copy.
-        """
+        """Reference the original XML and its adjacent type library in the build."""
         verdict = self.inspect_list(path)
         if not verdict.get("ok"):
             raise ValueError(str(verdict.get("reason")
@@ -1374,73 +1380,9 @@ class Document:
             # refused as "already part of the build", and nothing opened.
             return next(item for item in self.config.inputs.model_files
                         if _same_file(item, source))
-        refusal = self._why_not_added(source)
-        if refusal:
-            raise ValueError(refusal)
-
-        target = self._bring_into_the_project(source)
         self.select_lists([str(item) for item in self.config.inputs.model_files]
-                          + [str(target)])
-        return target
-
-    def _why_not_added(self, source: Path) -> Optional[str]:
-        """Why *source* cannot be added to this build - or ``None`` when it can.
-
-        The one place these refusals live, asked by :meth:`inspect_list` for the
-        verdict the Open dialog shows and by :meth:`add_existing_list` on OK, so
-        the check and the button can never disagree.
-        """
-        try:
-            self._admit_to_the_build(
-                list(self.config.inputs.model_files) + [source], [source])
-        except ValueError as error:
-            return str(error)
-        if self.config.output.format == FORMAT_PARAM_TABLE:
-            # A copy that had to be renamed - sys_rhs_paramTable_2.xml - would
-            # name no sub-system at all, so it is refused before it is made.
-            landing = self.list_directory() / source.name
-            outside = self.config.path.parent.resolve() not in source.parents
-            if outside and landing.exists() and not _same_file(landing, source):
-                return (f"This project already has a '{landing.name}' in its "
-                        f"sublist folder, and a sub-system has one file: add that one to "
-                        f"the build instead, or delete it first.")
-        return None
-
-    def _bring_into_the_project(self, source: Path) -> Path:
-        """Copy *source* (and its structures) into the project's list folder.
-
-        A file already under the project root stays where it is: somebody who
-        keeps a list in a sub-folder of their project meant to.
-        """
-        root = self.config.path.parent.resolve()
-        try:
-            source.resolve().relative_to(root)
-            return source            # already ours
-        except ValueError:
-            pass
-
-        directory = self.list_directory()
-        directory.mkdir(parents=True, exist_ok=True)
-
-        target = directory / source.name
-        if target.exists() and not _same_file(target, source):
-            # Never write over a list this project already has: two different
-            # lists of one name is exactly the mess the copy is meant to avoid.
-            stem, suffix = source.stem, source.suffix
-            index = 2
-            while (directory / f"{stem}_{index}{suffix}").exists():
-                index += 1
-            target = directory / f"{stem}_{index}{suffix}"
-
-        shutil.copy2(source, target)
-        # The structures come along, whichever name their file still has: a
-        # list whose types were in "<list>_structures.xml" used to arrive
-        # without them, every structure in it naming a type nobody declared.
-        # They land under the current name, beside the copy.
-        structures = existing_types_file_for(source)
-        if structures.is_file():
-            shutil.copy2(structures, types_file_for(target))
-        return target
+                          + [str(source)])
+        return source
 
     def remove_list(self, path: str, delete_file: bool = False) -> Dict[str, object]:
         """Take a list out of the build, and optionally delete its file.
@@ -1453,11 +1395,7 @@ class Document:
         a change of mind about the build and is undone by adding the list back,
         the other is not undoable at all.
         """
-        target = Path(path).expanduser()
-        try:
-            target = target.resolve()
-        except OSError:
-            pass
+        target = self._sublist_path(path)
 
         remaining = [item for item in self.config.inputs.model_files
                      if not _same_file(item, target)]
@@ -1497,7 +1435,8 @@ class Document:
         here, where the paths are real.
         """
         default = self.path.parent if self.path is not None else self.list_directory()
-        here, selected, missing = listing_target(str(directory), default)
+        typed = str(directory).strip().strip('"')
+        here, selected, missing = listing_target(str(self._sublist_path(typed)) if typed else "", default)
         try:
             here = here.resolve()
         except OSError as error:
@@ -1547,8 +1486,6 @@ class Document:
         configuration this session is using, so the change takes effect at once
         without a restart.
         """
-        directory = self.list_directory()
-
         # The same list twice would be merged twice, and every parameter in it
         # would collide with itself - a screenful of NAME003 errors about names
         # the user only wrote once.  The first mention wins, so the order the
@@ -1557,29 +1494,16 @@ class Document:
         for item in paths:
             if not str(item).strip():
                 continue
-            path = Path(item).expanduser().resolve()
+            path = self._sublist_path(item)
             if path not in chosen:
                 chosen.append(path)
 
         # A parameter table only takes lists it can build - judged for the ones
         # being ADDED, so a build that already holds an old, badly named list
         # can still be reordered, or have a list unticked.
-        self._admit_to_the_build(
-            chosen, [path for path in chosen
-                     if not any(_same_file(path, old)
-                                for old in self.config.inputs.model_files)])
+        self.check_new_build(chosen)
 
-        # A list that lives in the project's folder is written as a bare file
-        # name, which is what makes the folder the one place lists live in; one
-        # kept elsewhere keeps a path relative to the configuration file.
-        names: List[str] = []
-        for path in chosen:
-            if path.parent == directory:
-                names.append(path.name)
-            else:
-                names.append(relative_to_root(path, self.config.path.parent))
-
-        rewrite_model_files(self.config.path, names)
+        rewrite_model_files(self.config.path, [self._sublist_reference(path) for path in chosen])
         self.config.inputs.model_files = chosen
         return chosen
 
@@ -2320,15 +2244,7 @@ class Document:
         return sum(1 for item in self.validate() if item["code"] == code)
 
     def generate(self) -> Dict[str, object]:
-        """Save the model, then generate the code from every configured module.
-
-        Saving first is not a convenience - it is what keeps the editor and
-        ``run_generate.py`` from ever disagreeing.  If the editor generated from the
-        model in its memory while the file on disk still held the previous
-        version, the next command line run would silently produce different
-        code.  So the file is written first, and the generator then reads the
-        same files the command line reads.
-        """
+        """Save pending edits, then generate from the same files as the command line."""
         # The project file is read again first, so that generating from the
         # editor and running run_generate.py can never write to two different
         # places.  Both read the same file at the moment they run.
@@ -2342,7 +2258,9 @@ class Document:
         pipeline = Pipeline(self.config)
 
         saved = None
-        if self.path is not None:
+        # A clean shared list may have been edited in another project since
+        # it was opened here. Generate from its current contents on disk.
+        if self.path is not None and self.path.is_file() and self.dirty:
             saved = self.save()
 
         # Everything is read back from disk and merged, so the editor generates

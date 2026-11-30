@@ -18,9 +18,12 @@
    setup program's business (paramgen.iss), not this one's.
 
    Built by build_windows.py with MinGW-w64:
-       gcc -O2 -municode -mwindows launcher.c resources.o -o ParamGen.exe
+       gcc -DPARAMGEN_BUILD_LAUNCHER -O2 -municode -mwindows launcher.c resources.o -o ParamGen.exe
    ========================================================================== */
 
+/* Firmware projects may discover every .c file in the checkout. */
+#include <stddef.h>
+#ifdef PARAMGEN_BUILD_LAUNCHER
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
@@ -96,3 +99,4 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR arguments, int
     free(command);
     return 0;
 }
+#endif

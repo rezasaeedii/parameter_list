@@ -19,6 +19,11 @@ from typing import Any, Callable, Dict, List, Optional, Set
 APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR / "src"))
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(APP_DIR))
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
+
 from pl_codegen.app_home import SNIPPET_FILE  # noqa: E402
 from pl_codegen.codegen.files import apply_fixed_tags  # noqa: E402
 from pl_codegen.config import Config  # noqa: E402
@@ -206,6 +211,20 @@ CASES: List[Dict[str, Any]] = [
      "model": lambda: model(value("REZA34SAEEDI"), value("reza34saeedi"))},
     {"name": "numeric_names_with_distinct_words", "expect": None,
      "model": lambda: model(value("reza23po"), value("reza23Po"))},
+    {"name": "array_start_matches_scalar_index", "expect": "NAME004",
+     "model": lambda: model(value("WorkDays", array_size=5), value("WORK_DAYS"))},
+    {"name": "struct_starts_match_with_different_fields", "expect": "NAME004",
+     "model": lambda: model(struct("WorkDays", field("First")), struct("WORK_DAYS", field("Last")))},
+    {"name": "struct_element_start_matches_scalar", "expect": "NAME004",
+     "model": lambda: model(struct("Day", field("Hours"), array_size=2), value("Day_1"))},
+    {"name": "array_start_matches_array_size", "expect": "NAME004",
+     "model": lambda: model(value("Day", array_size=2), value("DayArraySize", array_size=4))},
+    {"name": "struct_start_matches_mode_define", "expect": "NAME004",
+     "model": lambda: model(struct("ParamModeUser", field("Reading")))},
+    {"name": "array_start_would_expand_a_field_name", "expect": "NAME004",
+     "model": lambda: model(value("WorkDays", array_size=5), struct("Week", field("WORK_DAYS")))},
+    {"name": "unusable_struct_start", "expect": "NAME005",
+     "model": lambda: model(struct("_", field("Reading")))},
 
     # ---- structures ------------------------------------------------------
     {"name": "empty_struct", "expect": "STR001",

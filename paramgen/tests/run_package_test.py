@@ -23,9 +23,15 @@ import tempfile
 import threading
 import time
 import urllib.request
+from unittest.mock import patch
 
 APP = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(APP))
 sys.path.insert(0, str(APP / "src"))
+
+if __name__ == "__main__":
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
 
 from pl_codegen.logging_utils import (BOLD, BRIGHT_RED, GREEN,  # noqa: E402
                                       colour_supported, paint)
@@ -390,7 +396,7 @@ def test_the_launcher_builds(folder):
         return True, NO_PACKAGING
     if not WINDOWS or shutil.which("gcc") is None:
         return True, "SKIPPED: no gcc (MinGW-w64) on the PATH"
-    answer = subprocess.run(["gcc", "-O2", "-municode", "-mwindows", "-Wall", "-Wextra",
+    answer = subprocess.run(["gcc", "-DPARAMGEN_BUILD_LAUNCHER", "-O2", "-municode", "-mwindows", "-Wall", "-Wextra",
                              str(PACKAGING / "launcher.c"), "-o", str(folder / "ParamGen.exe")],
                             capture_output=True, text=True)
     if answer.returncode != 0 or answer.stderr.strip():
@@ -635,6 +641,24 @@ def test_a_setup_that_differs_from_the_checkout_is_not_made(folder):
     return ok, caught[:160] or "the changed file was not noticed"
 
 
+def test_installer_checks_both_formats_without_sample_folders(folder):
+    if not PACKAGING.is_dir():
+        return True, NO_PACKAGING
+    spec = importlib.util.spec_from_file_location("build_windows", PACKAGING / "build_windows.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    stage = folder / "stage"
+    with patch.object(build, "BESIDE_THE_APP", ["smart_data", "parameter_descriptor"]):
+        build.copy_app(stage)
+    build.write_the_lists(stage)
+    messages = []
+    python = pathlib.Path(sys.executable)
+    build.compare_generated_code(stage, {"first": python, "second": python}, messages.append)
+    ok = all(any(f"test_{fmt}:" in message for message in messages)
+             and not (stage / f"test_{fmt}").exists() for fmt in ("smart_data", "param_table"))
+    return ok, " | ".join(message.strip() for message in messages)
+
+
 def test_a_held_setup_file_is_tried_again(folder):
     """An antivirus holding the new setup does not fail the build.  (Reported.)
 
@@ -808,6 +832,7 @@ CASES = [
      test_a_failed_build_says_why_and_leaves_no_folder),
     ("a setup unlike the checkout is not made",
      test_a_setup_that_differs_from_the_checkout_is_not_made),
+    ("both generators work without sample folders", test_installer_checks_both_formats_without_sample_folders),
     ("a held setup file is tried again", test_a_held_setup_file_is_tried_again),
     ("a held old setup is waited for", test_a_held_old_setup_is_waited_for),
     ("--prepare loads and starts nothing", test_prepare_loads_and_starts_nothing),

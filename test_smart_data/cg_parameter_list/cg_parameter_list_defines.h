@@ -4,8 +4,8 @@
   * @brief   Quantities, parameter indices, tag sizes, system names and parameter modes.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.04
-  * Generated at   : 2026-11-06 11:24:34 +0330
+  * Generator      : parameter_list_code_generator v01.04.06
+  * Generated at   : 2026-11-26 19:30:02 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -41,6 +41,7 @@ extern "C" {
 #define FLIGHT_MODE                      (1U)   /*!< uint8_t */
 #define ELEVATOR_TRIM                    (2U)   /*!< int8_t [deg] */
 #define MOTOR_RPM                        (3U)   /*!< uint16_t [rpm] */
+#define CELL_TEMPERATURE                 (4U)   /*!< int16_t (element 0 of 4) [degC] */
 #define CELL_TEMPERATURE_0               (4U)   /*!< int16_t (element 0 of 4) [degC] */
 #define CELL_TEMPERATURE_1               (5U)   /*!< int16_t (element 1 of 4) [degC] */
 #define CELL_TEMPERATURE_2               (6U)   /*!< int16_t (element 2 of 4) [degC] */
@@ -49,10 +50,12 @@ extern "C" {
 #define ALTITUDE_CM                      (9U)   /*!< int32_t [cm] */
 #define AIRSPEED                         (10U)  /*!< float32_t [m/s] */
 #define HOME_LATITUDE                    (11U)  /*!< float64_t [deg] */
+#define REZA_SAEEDI                      (12U)  /*!< First index of 'RezaSaeedi' */
 #define REZA_SAEEDI_BIRTH_YEAR           (12U)  /*!< uint16_t */
 #define REZA_SAEEDI_COFFEE_CUPS_PER_DAY  (13U)  /*!< uint8_t [cup] */
 #define REZA_SAEEDI_BUGS_FIXED_TODAY     (14U)  /*!< uint32_t */
 #define REZA_SAEEDI_SLEEP_HOURS          (15U)  /*!< float32_t [h] */
+#define WORK_DAYS                        (16U)  /*!< uint8_t (element 0 of 5) */
 #define WORK_DAYS_0                      (16U)  /*!< uint8_t (element 0 of 5) */
 #define WORK_DAYS_1                      (17U)  /*!< uint8_t (element 1 of 5) */
 #define WORK_DAYS_2                      (18U)  /*!< uint8_t (element 2 of 5) */

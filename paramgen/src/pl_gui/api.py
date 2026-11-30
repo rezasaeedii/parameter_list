@@ -398,13 +398,16 @@ class Api:
     # -- file ------------------------------------------------------------------
     def open_file(self, request: Dict[str, Any]) -> Dict[str, Any]:
         path = request.get("path") or None
-        diagnostics = self.document.load(Path(path) if path else None)
+        try:
+            diagnostics = self.document.load(path)
+        except (CodeGeneratorError, OSError, ValueError) as error:
+            return {"ok": False, "message": str(error)}
         return {"ok": True, "diagnostics": diagnostics}
 
     def save(self, request: Dict[str, Any]) -> Dict[str, Any]:
         path = request.get("path") or None
         try:
-            target = self.document.save(Path(path) if path else None)
+            target = self.document.save(path)
         except ValueError as error:
             # A project with no parameter list has nothing to save into.  That
             # is a sentence for a person, not a server error with a class name.

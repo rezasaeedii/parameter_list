@@ -21,6 +21,11 @@ import tempfile
 APP = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP / "src"))
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(APP))
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
+
 from pl_codegen.app_home import (PROJECT_FILE_NAME,             # noqa: E402
                                  copy_lib_into)
 from pl_codegen.logging_utils import (BOLD, BRIGHT_RED, GREEN,  # noqa: E402
@@ -163,8 +168,10 @@ case("codegen.file_prefix_unknown_key", "x",
      lambda root, text: "Unknown configuration key" in text,
      "an unknown key is reported, not swallowed")
 case("codegen.index_define_prefix", "IDX_",
-     lambda root, text: "IDX_SPEED" in read(root, "out/cg_parameter_list_defines.h"),
-     "the index macros")
+     lambda root, text: {"IDX_SPEED", "IDX_BOX", "IDX_BOX_COUNT"} <= {
+         line.split()[1] for line in read(root, "out/cg_parameter_list_defines.h").splitlines()
+         if line.startswith("#define ")},
+     "the scalar, structure and field index macros")
 case("codegen.offset_define_prefix", "OFS_",
      lambda root, text: "OFS_TAG_" in read(root, "out/cg_parameter_list_defines.h"),
      "the tag size macros")

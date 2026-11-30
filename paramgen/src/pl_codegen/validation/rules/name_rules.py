@@ -7,10 +7,10 @@ from typing import Dict, List
 
 from ...config import FORMAT_SMART_DATA
 from ...errors import DiagnosticCollector
+from ...model.defines import GENERATED_DEFINES
 from ...model.parameter import Parameter
-from ...model.parameter_list import ParameterList
+from ...model.parameter_list import PATH_SEPARATOR, ParameterList, index_groups
 from ...model.tags import TAG_REGISTRY
-from ...model.parameter_list import PATH_SEPARATOR
 from ...naming import (array_size_macro, index_macro, is_reserved_keyword,
                        is_valid_c_identifier, offset_total_macro,
                        smart_data_symbol, strip_array_indices, struct_type_name)
@@ -157,7 +157,8 @@ class IndexMacroCollisionRule(ValidationRule):
         # ---- one typedef, one #define per value and one IS_VALID_ macro per
         # enumeration - reported on the first value that is of it, if any
         users = {}
-        for node in model.flatten():
+        leaves = model.flatten()
+        for node in leaves:
             if node.enum_type_name:
                 users.setdefault(node.enum_type_name, node)
         for enum_type in model.struct_types.enums():
@@ -169,10 +170,28 @@ class IndexMacroCollisionRule(ValidationRule):
                 claim(item.name, f"a value of '{enum_type.name}'", node, enum_type.name)
 
         # ---- and what it makes for each parameter --------------------------
-        for parameter in model.flatten():
+        for node in model.enabled:
+            claim(smart_data_symbol(node.name, smart_prefix), "a smart-data object", node)
+        group_macros = set()
+        for parameter, groups in index_groups(leaves):
             claim(index_macro(parameter.name, index_prefix), "an index macro", parameter)
-            claim(smart_data_symbol(parameter.name, smart_prefix),
-                  "a smart-data object", parameter)
+            if self.config.output.format == FORMAT_SMART_DATA:
+                for path in groups:
+                    name = index_macro(path, index_prefix)
+                    claim(name, "a group index macro", parameter, path)
+                    group_macros.add(name)
+
+        # A macro also expands in a C member access, and can pre-empt one
+        # of the guarded system/mode defines even when the C compiler is silent.
+        if group_macros:
+            for column in GENERATED_DEFINES:
+                for name in model.defines.get(column):
+                    if name in group_macros:
+                        claim(name, f"a value in '{column}'")
+            for struct_type in model.struct_types_in_use():
+                for member in struct_type.fields:
+                    if member.enable and member.name in group_macros:
+                        claim(member.name, f"a field of '{struct_type.name}'")
 
         # ---- report -------------------------------------------------------
         for name, owners in claimed.items():
@@ -227,7 +246,7 @@ class GeneratedIdentifierRule(ValidationRule):
         # one name, so a name that derives a bad macro is one mistake and not
         # sixteen.
         reported = set()
-        for parameter in model.flatten():
+        for parameter, groups in index_groups(model.flatten()):
             # A leaf whose own path already contains a name NAME001 rejected
             # needs nothing said here: the cause is that one name, and it has
             # been reported once, against the node that owns it.  Repeating it
@@ -241,6 +260,9 @@ class GeneratedIdentifierRule(ValidationRule):
             derived = [
                 ("index macro", index_macro(parameter.name, index_prefix)),
             ]
+            if self.config.output.format == FORMAT_SMART_DATA:
+                derived.extend(("group index macro", index_macro(path, index_prefix))
+                               for path in groups)
             # A struct field is reached through its parent object, so its
             # 'c_object' is a member expression such as
             # 'Cg_SmartData_Position.Home.Lat' - deliberately not an identifier.

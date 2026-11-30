@@ -15,6 +15,22 @@ from .types import resolve_value_type
 PATH_SEPARATOR = "."
 
 
+def index_groups(leaves: Sequence[Parameter]) -> Iterator[Tuple[Parameter, List[str]]]:
+    """Each descriptor, with the array and structure paths that start at its index."""
+    seen: Set[str] = set()
+    for leaf in leaves:
+        groups = []
+        # Wheels[1].Samples[0] starts sections for Wheels[1] and
+        # Wheels[1].Samples if this is their first enabled descriptor.
+        for position, char in enumerate(leaf.name):
+            if char in (PATH_SEPARATOR, "["):
+                path = leaf.name[:position]
+                if path not in seen:
+                    seen.add(path)
+                    groups.append(path)
+        yield leaf, groups
+
+
 def identical_groups(parameters: Sequence[Parameter],
                      libraries: Optional[Sequence[StructTypeLibrary]] = None) -> List[List[int]]:
     """Positions of same-name declarations that agree in full, in build order.

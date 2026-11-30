@@ -705,7 +705,7 @@ The file itself is kept.`);
       alsoDelete = confirm(
         `Also DELETE the file from the disk?
 
-${item.file}
+${item.path}
 
 ` +
         `This cannot be undone. Choose Cancel to keep the file and only take ` +
@@ -1100,7 +1100,7 @@ ${item.file}
           <input type="checkbox" ${item.selected ? "checked" : ""} data-toggle>
           <div class="list-name">
             <b>${escapeHtml(item.name)}</b>
-            <span class="hint mono">${escapeHtml(item.file)}</span>
+            <span class="hint mono">${escapeHtml(item.reference)}</span>
             ${item.exists ? "" : `<span class="hint">the file does not exist yet</span>`}
           </div>
           ${inOrder ? `<span class="count">#${index + 1}</span>
@@ -1364,7 +1364,7 @@ ${item.file}
   },
 
   /* "Add an existing parameter sublist…": the system's Open dialog, starting
-     at the project's sublist folder; the file is checked and copied in by the
+     at the project's sublist folder; the file is checked and linked by the
      same call the page's own dialog makes. */
   async addExistingSubList() {
     const path = await this.pickNative("sub-list");
@@ -1388,11 +1388,11 @@ ${item.file}
      when the reader chose to keep the list that is open, and null once done. */
   async addExistingListAt(path) {
     try {
-      const added = await api.addExistingList(path);
-      if (!added.ok) return added.message || "Could not add that file.";
-      if (!(await this.mayLeaveTheList("Open the sublist you added anyway, and lose them?"))) {
+      if (!(await this.mayLeaveTheList("Open this sublist anyway, and lose them?"))) {
         return "";
       }
+      const added = await api.addExistingList(path);
+      if (!added.ok) return added.message || "Could not add that file.";
       await api.open(added.path);
       this.selected = "";
       await this.refresh();
@@ -1589,8 +1589,8 @@ ${item.file}
      already rewritten. */
   openList() {
     showModal("Add an existing parameter sublist",
-      `<p class="modal-note">A sublist from outside this project is <b>copied into
-       it</b>, with its structure types. Type or paste its path, or walk to it below.</p>
+      `<p class="modal-note">Choose an existing XML file or enter a path such as
+       <code>../shared/list.xml</code>. Edits are saved to the file you choose.</p>
        <label>Path</label>
        <input type="text" id="open-list-path" class="mono" spellcheck="false">
        <div id="open-verdict"></div>

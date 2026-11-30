@@ -38,9 +38,8 @@ BIN_DIR = APP_DIR / "bin"
 #: to double-click run.bat has been told the one thing that cannot work there.
 LAUNCHER = "run.bat" if os.name == "nt" else "./run.sh"
 
-#: State the app writes: which projects were open recently.  Not shipped, and
-#: safe to delete.
-VAR_DIR = APP_DIR / "var"
+#: The self-tests pass their temporary state directory to child processes too.
+VAR_DIR = Path(os.environ.get("PARAMGEN_STATE_DIR") or APP_DIR / "var").resolve()
 
 #: The manuals and their sources.
 DOCS_DIR = APP_DIR / "docs"

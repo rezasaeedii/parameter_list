@@ -1,7 +1,7 @@
 """End-to-end test: generate the code and compile it with a real C/C++ compiler.
 
 The test
-  1. runs the generator on ``parameter_list.xml`` into a temporary folder,
+  1. runs the generator on the suite's XML fixtures in a temporary folder,
   2. compiles the generated files together with ``smart_data.c`` as **C99** and
      compiles the generated headers as **C++**,
   3. links and runs a small program that calls ``fParameterList_Init()``,
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 from xml.etree import ElementTree
 
 #: The app folder.  The usage example and the templates ship with the app, so
@@ -34,6 +34,11 @@ from xml.etree import ElementTree
 #: else entirely and this test makes its own.
 APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR / "src"))
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(APP_DIR))
+    from tests import use_temporary_app_state
+    use_temporary_app_state()
 
 from pl_codegen.app_home import (DOCS_DIR, PARAMETER_DESCRIPTOR_DIR,  # noqa: E402
                                  PROJECT_FILE_NAME, SMART_DATA_DIR, SNIPPET_FILE)
@@ -232,44 +237,18 @@ def write_config(work_dir: Path, inputs: dict, name: str = PROJECT_FILE_NAME,
     return path
 
 
-#: The three ways a project can feed the generator; all three must compile.
+def example_sublists(output_format: str) -> dict:
+    """Self-contained XML inputs for the compiler and installer checks."""
+    if output_format == "smart_data":
+        return {"example.xml": _EXAMPLE_XML}
+    if output_format == "param_table":
+        return {"sys_gs_manager_paramTable.xml": _PARAM_TABLE_XML,
+                "sys_rhs_paramTable.xml": _PARAM_TABLE_RHS_XML}
+    raise ValueError(f"Unknown output format: {output_format}")
+
+
 def input_variants() -> List[dict]:
-    # The project's own lists, taken from its configuration rather than from
-    # hard coded paths: the editor is free to add lists and to reorder them, and
-    # the test has to keep testing whatever the project actually builds.
-    project = [path for path in _project_lists() if path.is_file()]
-
-    # The usage example is written against the demo parameters (Airspeed,
-    # Position.Samples, RezaSaeedi.CoffeeCupsPerDay), so it only compiles
-    # against the list that actually holds them.  Picking "the first list in the
-    # configuration" instead would make this test fail the moment somebody
-    # reorders the build in the editor - which is a supported thing to do, and
-    # not a reason to call the tool broken.
-    single = _list_holding_the_example(project)
-
     variants: List[dict] = []
-    if single is not None:
-        variants.append(
-            {"label": f"one parameter list ({single.name})",
-             "inputs": {"model_files": [str(single)]}})
-    elif project:
-        variants.append(
-            {"label": f"one parameter list ({project[0].name}, without the example)",
-             "inputs": {"model_files": [str(project[0])]},
-             "with_example": False})
-    if len(project) > 1:
-        # The merged build needs the same guard as the single one.  It used to
-        # compile the example unconditionally, on the assumption that merging
-        # every list can only ever ADD parameters - true of the set, but not of
-        # the configuration: the moment somebody unticks the demo list in the
-        # editor, the merged model no longer holds the example's parameters and the
-        # suite failed with a wall of "undeclared identifier" that said nothing
-        # about the real cause.  Unticking a list is a supported thing to do.
-        merged_names = _names_in(project)
-        variants.append(
-            {"label": f"{len(project)} parameter lists, merged",
-             "inputs": {"model_files": [str(path) for path in project]},
-             "with_example": all(needed in merged_names for needed in _EXAMPLE_NEEDS)})
 
     # The usage example, against a model of its own.  It is a shipped
     # deliverable and the reference for how firmware uses the generated code, so
@@ -335,52 +314,9 @@ def input_variants() -> List[dict]:
     variants.append(
         {"label": "the parameter table (two sub-systems)",
          "format": "param_table",
-         "files": {"sys_gs_manager_paramTable.xml": _PARAM_TABLE_XML,
-                   "sys_rhs_paramTable.xml": _PARAM_TABLE_RHS_XML}})
+         "files": example_sublists("param_table")})
 
     return variants
-
-
-#: The values example/parameter_list_usage_example.c reaches for by name.  A
-#: list that has all of them can compile the example; any other cannot.
-_EXAMPLE_NEEDS = ("Airspeed", "Position", "RezaSaeedi")
-
-
-def _names_in(paths: List[Path]) -> set:
-    """Every top level parameter name across *paths*, skipping unreadable ones."""
-    from pl_codegen.errors import DiagnosticCollector
-    from pl_codegen.xml_model.xml_reader import read_xml
-
-    names = set()
-    for path in paths:
-        try:
-            model = read_xml(path, DiagnosticCollector())
-        except Exception:                 # a list that will not even parse
-            continue
-        names.update(parameter.name for parameter in model.parameters)
-    return names
-
-
-def _list_holding_the_example(candidates: List[Path]) -> Optional[Path]:
-    """The project list the usage example fits, or ``None`` if no list does."""
-    for path in candidates:
-        if all(needed in _names_in([path]) for needed in _EXAMPLE_NEEDS):
-            return path
-    return None
-
-
-def _project_lists() -> List[Path]:
-    """The parameter sublists of a real project to build as well: none.
-
-    Kept, and kept empty, so the variants built from a project's own lists
-    below have one place to be switched back on from.
-    """
-    # Deliberately nothing.  This used to build whatever project the user had
-    # open last, which made the result depend on somebody's working state and
-    # let a test reach into their files.  The fixtures below are the whole of
-    # what this suite needs, and they are written from scratch every run.
-    return []
-
 
 
 #: One structure array, one scalar, and not a single primitive array.
@@ -437,9 +373,7 @@ _STRUCT_ONLY_XML = """<?xml version='1.0' encoding='utf-8'?>
 </ParameterListModel>
 """
 
-#: The model the usage example is written against.  It holds exactly the
-#: parameters the example names and nothing else, so a change to the example
-#: and a change to this fixture stay next to each other.
+#: The model for the usage example and the descriptor-index checks.
 _EXAMPLE_XML = """<?xml version='1.0' encoding='utf-8'?>
 <ParameterListModel schemaVersion="1.0" generator="parameter_list_code_generator"
                     generatorVersion="1.0.0">
@@ -536,6 +470,13 @@ _EXAMPLE_XML = """<?xml version='1.0' encoding='utf-8'?>
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_USER" />
       </Tags>
       <Fields>
+        <Parameter name="SleepHours" kind="primitive" enable="false" gsName="SleepHours"
+                   valueType="float32_t" arraySize="1" unit="h">
+          <Source />
+          <Limits default="4.5" minimum="0" maximum="24" resolution="0.5" />
+          <Tags />
+          <Description>Disabled ahead of the first enabled field.</Description>
+        </Parameter>
         <Parameter name="BirthYear" kind="primitive" enable="true" gsName="BirthYear"
                    valueType="uint16_t" arraySize="1">
           <Source />
@@ -557,14 +498,19 @@ _EXAMPLE_XML = """<?xml version='1.0' encoding='utf-8'?>
           <Tags />
           <Description>Bugs fixed today. It only ever counts up.</Description>
         </Parameter>
-        <Parameter name="SleepHours" kind="primitive" enable="true" gsName="SleepHours"
-                   valueType="float32_t" arraySize="1" unit="h">
-          <Source />
-          <Limits default="4.5" minimum="0" maximum="24" resolution="0.5" />
-          <Tags />
-          <Description>Hours of sleep last night - usually near the minimum.</Description>
-        </Parameter>
       </Fields>
+    </Parameter>
+    <Parameter name="WORK_DAYS" kind="primitive" enable="true" gsName="Work days"
+               type="MONITORING" valueType="uint8_t" arraySize="5">
+      <Description>Days of the working week.</Description>
+      <Source /><Limits default="1" minimum="1" maximum="7" resolution="1" />
+      <Tags>
+        <Tag id="SystemName" kind="enum" value="SYS_NAV" />
+        <Tag id="ResetProof" kind="boolean" value="false" />
+        <Tag id="Loggable" kind="boolean" value="false" />
+        <Tag id="LogEncryption" kind="boolean" value="false" />
+        <Tag id="ParamMode" kind="enum" value="PARAM_MODE_USER" />
+      </Tags>
     </Parameter>
   </Parameters>
   <StructTemplates />
@@ -725,7 +671,10 @@ _ONE_TYPE_TWO_USES_CHECKS = """
     {
         sCgStruct_Stest *first = &Cg_SmartData_MyStr;
         sCgStruct_Stest *second = &Cg_SmartData_MyStr2;
-        if ((void *)first == (void *)second || STEST_ALIVE_ARRAY_SIZE != 2U) {
+        if ((void *)first == (void *)second || STEST_ALIVE_ARRAY_SIZE != 2U
+            || MY_STR != MY_STR_COLLOR || MY_STR2 != MY_STR2_COLLOR
+            || MY_STR_ALIVE != MY_STR_ALIVE_0 || MY_STR2_ALIVE != MY_STR2_ALIVE_0
+            || MY_STR2 != MY_STR + 3U || PARAMETER_LIST_QTY != 6U) {
             printf("the two instances of Stest are wrong\\n");
             return 1;
         }
@@ -766,6 +715,15 @@ _NUMERIC_NAME_CHECKS = """
 """
 
 _STRUCT_ARRAY_CHECKS = """
+    if (CAR != CAR_WHEELS || CAR_WHEELS != CAR_WHEELS_0
+        || CAR_WHEELS_0 != CAR_WHEELS_0_SPEED || CAR_WHEELS_1 != CAR_WHEELS_1_SPEED
+        || CAR_WHEELS_1 != CAR_WHEELS_0 + 5U
+        || CAR_WHEELS_0_SAMPLES != CAR_WHEELS_0_SAMPLES_0
+        || CAR_WHEELS_1_SAMPLES != CAR_WHEELS_1_SAMPLES_0
+        || PARAMETER_LIST_QTY != 11U) {
+        puts("a structure or array index does not locate its first value");
+        return 1;
+    }
     /* An array field's size belongs to the TYPE that declares it: 'Wheels' is a
        field of type 'Car', 'Samples' a field of type 'Wheels'. */
     if (CAR_WHEELS_ARRAY_SIZE != 2U || WHEELS_SAMPLES_ARRAY_SIZE != 4U) {
@@ -984,7 +942,8 @@ def compile_c(work_dir: Path, includes: List[str], with_example: bool = True) ->
     if with_example:
         sources.append(DOCS_DIR / "example" / "parameter_list_usage_example.c")
     sources.append(work_dir / "main.c")
-    command = [C_COMPILER, "-std=c99", "-Wall", "-Wextra", "-Wpedantic",
+    command = [C_COMPILER, "-std=c99", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+               *(["-DPARAMETER_LIST_BUILD_USAGE_EXAMPLE"] if with_example else []),
                *includes, *[str(path) for path in sources],
                "-o", str(work_dir / "parameter_list_test")]
     result = _run(command)
@@ -1024,7 +983,7 @@ def compile_cxx(work_dir: Path, includes: List[str]) -> bool:
         '#include "cg_parameter_list_types.h"\n'
         "int main() { return ParameterList[0].pSmartData == 0; }\n",
         encoding="utf-8")
-    command = [CXX_COMPILER, "-std=c++11", "-Wall", "-Wextra", "-c",
+    command = [CXX_COMPILER, "-std=c++11", "-Wall", "-Wextra", "-Werror", "-c",
                *includes, str(source), "-o", str(work_dir / "cxx_include_test.o")]
     result = _run(command)
     if result.returncode != 0:
@@ -1185,6 +1144,23 @@ _EXAMPLE_CALLS = """
 #: The two ways to write, against the limits of Airspeed in the example's own
 #: model (0 .. 120).  Only that model can be asked for these numbers.
 _EXAMPLE_FIXTURE_CHECKS = """
+#if defined(REZA_SAEEDI_SLEEP_HOURS) || defined(AIRSPEED_0)
+#error Unexpected descriptor index for a disabled field or a scalar element
+#endif
+    if (WORK_DAYS != 16U || WORK_DAYS_0 != 16U || WORK_DAYS_1 != 17U
+        || WORK_DAYS_2 != 18U || WORK_DAYS_3 != 19U || WORK_DAYS_4 != 20U
+        || WORK_DAYS_ARRAY_SIZE != 5U || PARAMETER_LIST_QTY != 21U
+        || POSITION != POSITION_HOME || POSITION_HOME != POSITION_HOME_LAT
+        || REZA_SAEEDI != REZA_SAEEDI_BIRTH_YEAR) {
+        puts("unexpected array or structure start index");
+        return 1;
+    }
+    for (index = 0; index < WORK_DAYS_ARRAY_SIZE; ++index) {
+        if (ParameterList[WORK_DAYS + index].pSmartData != &Cg_SmartData_WORK_DAYS[index]) {
+            puts("the array base index addresses the wrong descriptor");
+            return 1;
+        }
+    }
     {
         float32_t airspeed = 0.0f;
         unsigned events = gWriteEventCount;
@@ -1411,40 +1387,22 @@ def check_one(variant: dict, with_example: bool) -> bool:
     with tempfile.TemporaryDirectory(prefix="pl_codegen_test_") as raw_dir:
         work_dir = Path(raw_dir)
 
-        # A variant either points at a file of the project or brings its own
-        # model along; a fixture keeps the test independent of what the user
-        # happens to have in the editor.
         if variant.get("format") == "param_table":
             return _check_param_table(variant, work_dir)
 
-        inputs = variant.get("inputs")
-        if inputs is None:
-            files = []
-            for stem in variant.get("sublists", ("fixture",)):
-                fixture = work_dir / f"{stem}.xml"
-                fixture.write_text(variant["fixture"], encoding="utf-8")
-                if variant.get("structures"):
-                    (work_dir / f"{stem}_types.xml").write_text(variant["structures"], encoding="utf-8")
-                files.append(str(fixture))
-            inputs = {"model_files": files}
+        files = []
+        for stem in variant.get("sublists", ("fixture",)):
+            fixture = work_dir / f"{stem}.xml"
+            fixture.write_text(variant["fixture"], encoding="utf-8")
+            if variant.get("structures"):
+                (work_dir / f"{stem}_types.xml").write_text(variant["structures"], encoding="utf-8")
+            files.append(str(fixture))
 
         print("  1/5 generating the code ...")
-        config_path = write_config(work_dir, inputs)
+        config_path = write_config(work_dir, {"model_files": files})
         exit_code = generator_main(["--config", str(config_path), "--quiet"])
         if exit_code != 0:
-            # Two very different things end up here and they need different
-            # answers from the reader, so the message says which one it is: the
-            # tool may be broken, or this project's own parameter lists may
-            # simply not be valid right now.  Only the second is fixed in the
-            # editor rather than in the code.
-            if variant.get("inputs") is not None:
-                print(f"  FAILED: the generator refused this project's parameter "
-                      f"list(s) (exit {exit_code}).\n"
-                      f"          The diagnostics above are about the MODEL, not "
-                      f"about the tool - fix them in the editor and run again.")
-            else:
-                print(f"  FAILED: the generator returned {exit_code} on the "
-                      f"test's own fixture, so the tool is at fault.")
+            print(f"  FAILED: the generator returned {exit_code} on the test fixture.")
             return False
 
         (work_dir / "main.c").write_text(

@@ -53,6 +53,7 @@ PACKAGING = Path(__file__).resolve().parent
 APP = PACKAGING.parent                  # paramgen/
 REPO = APP.parent                       # the repository's top folder
 sys.path.insert(0, str(APP / "src"))
+sys.path.insert(0, str(APP))
 
 from pl_codegen import __version__  # noqa: E402
 from pl_codegen.app_home import BUNDLE_FILE  # noqa: E402
@@ -354,7 +355,7 @@ def build_launchers(stage: Path) -> None:
                                  version_numbers()), encoding="utf-8")
         subprocess.run(["windres", str(rc), "-O", "coff", "-o", str(work / "resources.o")],
                        check=True, cwd=work, capture_output=True, text=True)
-        subprocess.run(["gcc", "-O2", "-s", "-static", "-municode", "-mwindows",
+        subprocess.run(["gcc", "-DPARAMGEN_BUILD_LAUNCHER", "-O2", "-s", "-static", "-municode", "-mwindows",
                         str(PACKAGING / "launcher.c"), str(work / "resources.o"),
                         "-o", str(stage / "ParamGen.exe")],
                        check=True, cwd=work, capture_output=True, text=True)
@@ -529,7 +530,7 @@ def check_same_as_this_checkout(stage: Path, say=print) -> None:
     1. every file of paramgen/ (byte code and var/ aside), of the C library
        and of the sample projects is byte for byte the one in this checkout;
     2. its own Python generates what an ordinary Python generates from the
-       same code and the same lists: both sample projects, every file.
+       same code and the same lists for both output formats.
     """
     # 1 - the same files
     pairs = [(APP, stage / "paramgen")] + [(REPO / name, stage / name) for name in BESIDE_THE_APP]
@@ -559,40 +560,64 @@ def check_same_as_this_checkout(stage: Path, say=print) -> None:
     # 2 - the same results, from its own Python and from an ordinary one
     pythons = {"its own Python": stage / "python" / "python.exe",
                f"Python {sys.version_info[0]}.{sys.version_info[1]}": Path(sys.executable)}
-    lists = stage / "paramgen" / "var" / "choices.json"
-    kept_lists = lists.read_bytes()
-    results = {}
+    compare_generated_code(stage, pythons, say)
+
+
+def compare_generated_code(stage: Path, pythons: dict, say=print) -> None:
+    """Compare both generators on each shipped example or its standalone test fixture."""
     with tempfile.TemporaryDirectory(prefix="pl_build_check_") as work_folder:
-        for label, python in pythons.items():
-            for project in ("test_smart_data", "test_param_table"):
-                copy = Path(work_folder) / label / project
-                shutil.copytree(stage / project, copy)
-                shutil.rmtree(copy / "cg_parameter_list", ignore_errors=True)
+        for output_format in ("smart_data", "param_table"):
+            project = "test_" + output_format
+            work = Path(work_folder) / project
+            source = stage / project
+            choices = stage / "paramgen" / "var" / "choices.json"
+            if not source.is_dir():
+                source = work / "fixture"
+                write_fixture_project(stage, source, output_format)
+                choices = stage / "paramgen" / "templates" / "choices.json"
+
+            state = work / "state"
+            state.mkdir(parents=True)
+            shutil.copyfile(choices, state / "choices.json")
+            results = {}
+            for label, python in pythons.items():
+                copy = work / label
+                shutil.copytree(source, copy, ignore=shutil.ignore_patterns("cg_parameter_list"))
                 answer = subprocess.run(
                     [str(python), "-I", "-B", str(stage / "paramgen" / "bin" / "run_generate.py"),
-                     "-q", "-c", str(copy)], capture_output=True, text=True, cwd=stage)
+                     "-q", "-c", str(copy)], capture_output=True, text=True, cwd=stage,
+                    env={**os.environ, "PARAMGEN_STATE_DIR": str(state)})
                 if answer.returncode != 0:
                     raise RuntimeError(f"{label} could not generate {project}:\n"
                                        f"{(answer.stdout + answer.stderr).strip()[-800:]}")
-                results[(label, project)] = {
+                results[label] = {
                     path.relative_to(copy).as_posix():
                         [line for line in path.read_text(encoding="utf-8").splitlines()
                          if not _WHEN.search(line)]
                     for path in sorted((copy / "cg_parameter_list").rglob("*")) if path.is_file()}
-    # what those runs wrote beside the lists is not part of the setup
-    var = stage / "paramgen" / "var"
-    shutil.rmtree(var, ignore_errors=True)
-    var.mkdir(parents=True)
-    lists.write_bytes(kept_lists)
 
-    labels = list(pythons)
-    for project in ("test_smart_data", "test_param_table"):
-        own, other = results[(labels[0], project)], results[(labels[1], project)]
-        if not own or own != other:
-            files = sorted(name for name in set(own) | set(other) if own.get(name) != other.get(name))
-            raise RuntimeError(f"{project}: {labels[0]} and {labels[1]} generate different "
-                               f"code: {', '.join(files) or 'no files at all'}")
-        say(f"        {project}: {len(own)} file(s), the same from both Pythons")
+            (first, own), (second, other) = results.items()
+            if not own or own != other:
+                files = sorted(name for name in set(own) | set(other) if own.get(name) != other.get(name))
+                raise RuntimeError(f"{project}: {first} and {second} generate different "
+                                   f"code: {', '.join(files) or 'no files at all'}")
+            say(f"        {project}: {len(own)} file(s), the same from both Pythons")
+
+
+def write_fixture_project(stage: Path, target: Path, output_format: str) -> None:
+    from tests.run_compile_test import example_sublists
+
+    template = stage / "paramgen" / "templates" / "pl_project.json"
+    project = json.loads(template.read_text(encoding="utf-8"))
+    inputs = example_sublists(output_format)
+    project["project"]["name"] = "Installer check"
+    project["inputs"]["model_files"] = list(inputs)
+    project["output"]["format"] = output_format
+    directory = target / project["inputs"]["model_directory"]
+    directory.mkdir(parents=True)
+    for name, xml in inputs.items():
+        (directory / name).write_text(xml, encoding="utf-8")
+    (target / template.name).write_text(json.dumps(project, indent=2), encoding="utf-8")
 
 
 def the_lists() -> Path:
