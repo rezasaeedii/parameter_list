@@ -20,6 +20,7 @@
 
 /* Includes ----------------------------------------------------------------- */
 #include "smart_data.h"
+#include "smart_data_config.h"
 
 #include "chrono.h"
 
@@ -163,9 +164,11 @@ do {                                                                            
  */
 #define READ_AND_GET_TIMESTAMP_US_(pSd_, pVal_, pTsUs_)                                                 \
     do {                                                                                                \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
         READ_(pSd_, pVal_);                                                                             \
         *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
+        SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
     } while(0)
 
 /**
@@ -321,12 +324,14 @@ do {                                                                            
  */
 #define WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                             \
     do {                                                                                                \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
         ASSERT_NOT_NULL_(pSd_);                                                                         \
         ASSERT_NOT_NULL_(pVal_);                                                                        \
         (pSd_)->Value = *(pVal_);                                                                       \
         (pSd_)->_core.TimestampUs = (timestampUs_);                                                     \
         (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = TRUE;                                        \
         (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;                                           \
+        SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
     } while (0)
 
 /**

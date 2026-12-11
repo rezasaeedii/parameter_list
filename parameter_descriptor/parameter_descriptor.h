@@ -211,6 +211,8 @@ typedef struct {
 
 /* Exported functions ------------------------------------------------------- */
 void fParameterDescriptor_ParameterWriteCompletedCallback(void* sender, void *pEvArgs);
+void fParameterDescriptor_ParameterResetProofWriteCompletedCallback(void* sender, void *pEvArgs);
+void fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback(void* sender, void *pEvArgs);
 const sParameterDescriptor *fParameterList_GetByIndex(uint16_t index);
 
 /*

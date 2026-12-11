@@ -67,8 +67,7 @@ class ParameterListHeader(FileBuilder):
         # ---- exported functions ------------------------------------------
         text += self.marker.generate("Exported functions")
         text += self.function.generate_prototype("uint8_t", INIT_FUNCTION)
-        text += self.function.generate_prototype("uint8_t", INIT_CALLBACK,
-                                                 qualifier=WEAK_MACRO)
+        text += self.function.generate_prototype("uint8_t", INIT_CALLBACK)
         text += self.function.generate_prototype("uint16_t", GET_QUANTITY_FUNCTION)
         text += self.function.generate_prototype(DESCRIPTOR_TYPE, GET_BY_INDEX_FUNCTION,
                                                  "uint16_t index")
