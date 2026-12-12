@@ -4,8 +4,8 @@
   * @brief   Quantities, parameter indices, tag sizes, system names and parameter modes.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.06
-  * Generated at   : 2026-11-26 19:30:02 +0330
+  * Generator      : parameter_list_code_generator v01.04.09
+  * Generated at   : 2026-12-12 22:30:48 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -66,6 +66,22 @@ extern "C" {
 /* Array size of every array parameter */
 #define CELL_TEMPERATURE_ARRAY_SIZE  (4U)  /*!< Number of elements of 'CellTemperature' */
 #define WORK_DAYS_ARRAY_SIZE         (5U)  /*!< Number of elements of 'WorkDays' */
+
+/* Number of enabled values per parameter type */
+#define PARAMETER_LIST_TYPE_MONITORING_QTY  (13U)
+#define PARAMETER_LIST_TYPE_COMMAND_QTY     (0U)
+#define PARAMETER_LIST_TYPE_SETTING_QTY     (9U)
+
+/* Number of enabled values with a nonzero tag */
+#define PARAMETER_LIST_TAG_SYSTEM_NAME_QTY     (12U)
+#define PARAMETER_LIST_TAG_RESET_PROOF_QTY     (0U)
+#define PARAMETER_LIST_TAG_LOGGABLE_QTY        (15U)
+#define PARAMETER_LIST_TAG_LOG_ENCRYPTION_QTY  (0U)
+#define PARAMETER_LIST_TAG_PARAM_MODE_QTY      (0U)
+#define PARAMETER_LIST_TAG_TAG1_QTY            (0U)
+#define PARAMETER_LIST_TAG_TAG2_QTY            (0U)
+#define PARAMETER_LIST_TAG_TAG3_QTY            (0U)
+#define PARAMETER_LIST_TAG_TAG4_QTY            (0U)
 
 /* Total size used by every tag */
 #define PARAMETER_LIST_TAG_SYSTEM_NAME_SIZE  (50U)  /*!< Bytes used by tag 'SystemName' (22 parameter(s)) */
@@ -138,6 +154,9 @@ extern "C" {
 #endif
 #ifndef SYS_RFC
 #define SYS_RFC              (22U)
+#endif
+#ifndef SYS_NUM
+#define SYS_NUM              (23U)
 #endif
 
 /* Values of the 'PARAM MODES' drop-down list (kept where already defined) */

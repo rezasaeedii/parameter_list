@@ -592,7 +592,7 @@ def test_table_modes_reach_smart_data(work):
     result = smart.generate()
     true(result["success"], f"build the smart-data project: {result['message']}")
     source = (root / "cg" / "cg_parameter_list.c").read_text(encoding="utf-8")
-    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint32_t\)(\w+),', source)
+    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint8_t\)(\w+),', source)
     equal(dict(rows), modes, "the C descriptor of each imported row")
     equal(shared.read_bytes(), original, "the parameter-table source XML")
     equal(imported, shared, "both projects reference the same XML")

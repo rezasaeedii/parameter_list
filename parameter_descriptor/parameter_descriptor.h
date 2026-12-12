@@ -107,7 +107,9 @@ typedef enum {
 
     ePARAMETER_TYPE_MONITORING = 0,
     ePARAMETER_TYPE_SETTING,
-    ePARAMETER_TYPE_COMMAND
+    ePARAMETER_TYPE_COMMAND,
+    /* Reserve values 3..65535 for types from the project drop-down list. */
+    ePARAMETER_TYPE_MAX_VALUE = 65535
 
 } eParameterType;
 
@@ -177,25 +179,25 @@ typedef enum {
  */
 typedef struct {
 
-    const char * pName;                         /*!< Name of the parameter, as it was written in the editor. */
+    const char * pName;                         /*!< Parameter path, or NULL when names are disabled. */
 
-    const char * pUserName;                     /*!< The name a person reads (ground station, log). Each value has its own: an element of an array or a field of a structure may differ from the rest. "" when there is none, never NULL. */
-
-    eParameterType Type;                        /*!< What the parameter IS: monitoring, a setting, or a command. */
+    const char * pUserName;                     /*!< The name a person reads (ground station, log). Each value has its own: an element of an array or a field of a structure may differ from the rest. NULL when omitted by the project settings. */
 
     void * pSmartData;                          /*!< Smart data object holding this one value. An array declaration gives one descriptor per element, each pointing at its own element. */
 
+    eParameterType Type;                        /*!< What the parameter IS: monitoring, a setting, or a command. */
+
     uint16_t LogId;                             /*!< Identifier the logging sub-system uses for this value. Meaningful only while TagLoggable is TRUE; 0 otherwise. An array takes one consecutive id per element. */
 
-    uint32_t TagSystemName;
+    uint8_t TagSystemName;
 
     uint32_t TagResetProof;
 
-    uint32_t TagLoggable;
+    uint8_t TagLoggable;
 
-    uint32_t TagLogEncryption;
+    uint8_t TagLogEncryption;
 
-    uint32_t TagParamMode;
+    uint8_t TagParamMode;
 
     uint32_t Tag1;
 

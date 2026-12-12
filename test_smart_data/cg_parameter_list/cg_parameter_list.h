@@ -4,8 +4,8 @@
   * @brief   Generated parameter list and its access functions.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.04
-  * Generated at   : 2026-11-06 11:24:34 +0330
+  * Generator      : parameter_list_code_generator v01.04.09
+  * Generated at   : 2026-12-12 22:30:48 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -54,7 +54,7 @@ extern "C" {
 /* Exported types ----------------------------------------------------------- */
 /* Exported functions ------------------------------------------------------- */
 uint8_t fParameterList_Init(void);
-PARAMETER_LIST_WEAK uint8_t fParameterList_InitCompletedCallback(void);
+uint8_t fParameterList_InitCompletedCallback(void);
 uint16_t fParameterList_GetQuantity(void);
 const sParameterDescriptor * fParameterList_GetByIndex(uint16_t index);
 const sParameterDescriptor * fParameterList_GetByName(const char *pName);

@@ -2903,7 +2903,7 @@ def test_smart_data_preserves_read_only_modes(work: Path) -> None:
     source = next(Path(path) for path in result["files"]
                   if Path(path).name == "cg_parameter_list.c")
     text = source.read_text(encoding="utf-8")
-    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint32_t\)(\w+),', text)
+    rows = re.findall(r'\.pName = "([^"]+)",[^}]*?\.TagParamMode = \(uint8_t\)(\w+),', text)
     equal(dict(rows), {"Airspeed": "PARAM_MODE_USER", "NewParameter": "PARAM_MODE_NONE",
                        "Sensor23po[0]": "PARAM_MODE_FACTORY", "Sensor23po[1]": "PARAM_MODE_FACTORY"},
           "each generated descriptor has the mode of its own declaration")
@@ -2931,11 +2931,11 @@ def test_the_lists_are_numbered_defines(work: Path) -> None:
         document, api, _config = open_copy(work)
         _empty_the_other_lists(document)
         answer = api.set_defines({"list": "systemNames", "values": [
-            "SYS_UNKNOWN = 0", "SYS_NAV = 16", "SYS_NEXT", "SYS_ALL = 0xFF", "", "SYS_LAST"]})
+            "SYS_UNKNOWN = 0", "SYS_NAV = 16", "SYS_NEXT", "SYS_ALL = 0xFF", "", "SYS_LAST = 42"]})
         check(answer["ok"], f"the list was refused: {answer.get('message')}")
         equal(api.state({})["defineNumbers"]["systemNames"],
               [["SYS_UNKNOWN", 0], ["SYS_NAV", 16], ["SYS_NEXT", 17],
-               ["SYS_ALL", 255], ["SYS_LAST", 256]],
+               ["SYS_ALL", 255], ["SYS_LAST", 42]],
               "a line without a number takes the one after the line above")
         equal(choices.load_choices().numbered("SYSTEM NAMES"),
               document.model.defines.numbered("SYSTEM NAMES"), "the file keeps the numbers")
@@ -3078,58 +3078,25 @@ def test_the_template_keeps_its_numbers(work: Path) -> None:
         choices.CHOICES_FILE, choices.CHOICES_TEMPLATE = real_file, real_template
 
 
-def test_a_list_number_can_be_negative(work: Path) -> None:
-    """A system name or a parameter mode may be given a negative number.  (Asked for.)
-
-    The dialog refused anything below 0, because the tag holding it is a
-    uint32_t.  A negative number fits those 32 bits as well - as far as an
-    int32_t goes - and its #define says it as written: (-5).
-    """
+def test_smart_tag_limits(work: Path) -> None:
+    """Smart Data must reject both explicit and inferred overflow without truncation."""
     import pl_codegen.choices as choices
     real = choices.CHOICES_FILE
-    # the machine's own list is never written by a test
     choices.CHOICES_FILE = work / "choices.json"
     try:
         document, api, _config = open_copy(work)
         _empty_the_other_lists(document)
-        answer = api.set_defines({"list": "systemNames", "values": [
-            "SYS_UNKNOWN = 0", "SYS_TEST = -5", "SYS_NEXT", "SYS_LOW = -0x80000000",
-            "SYS_NAV = 16"]})
-        check(answer["ok"], f"the negative numbers were refused: {answer.get('message')}")
-        answer = api.set_defines({"list": "paramModes", "values": [
-            "PARAM_MODE_NONE = -1", "PARAM_MODE_USER = 1"]})
-        check(answer["ok"], f"a negative mode was refused: {answer.get('message')}")
-        equal(api.state({})["defineNumbers"]["systemNames"],
-              [["SYS_UNKNOWN", 0], ["SYS_TEST", -5], ["SYS_NEXT", -4],
-               ["SYS_LOW", -2147483648], ["SYS_NAV", 16]],
-              "a line without a number takes the one after a negative one too")
-        equal(choices.load_choices().numbered("PARAM MODES"),
-              [("PARAM_MODE_NONE", -1), ("PARAM_MODE_USER", 1)],
-              "the file keeps the negative numbers")
-        equal(document.validate_codes("DEF006") + document.validate_codes("DEF005"), 0,
-              "a negative number is valid")
-
+        for key, names in [("systemNames", ["SYS_UNKNOWN", "SYS_NAV"]),
+                           ("paramModes", ["PARAM_MODE_NONE", "PARAM_MODE_USER"])]:
+            for bad in ["-1", "256", "0xFFFFFFFF", ""]:
+                lines = [names[0] + " = 255", names[1] + " = " + bad]
+                api.set_defines({"list": key, "values": lines})
+                equal(document.validate_codes("DEF006"), 1, f"invalid byte {lines}")
+                check(not document.generate()["success"], "out-of-range list cannot generate")
+            api.set_defines({"list": key, "values": [names[0] + " = 0", names[1] + " = 255"]})
+            equal(document.validate_codes("DEF006"), 0, "0 and 255 fit")
         result = document.generate()
-        check(result["success"], f"the build: {result['message']}")
-        header = next(Path(path) for path in result["files"]
-                      if Path(path).name == "cg_parameter_list_defines.h"
-                      ).read_text(encoding="utf-8")
-        check(re.search(r"#ifndef SYS_TEST\n#define SYS_TEST +\(-5\)\n#endif\n", header),
-              "SYS_TEST is #defined as -5, no U")
-        check(re.search(r"#define SYS_NEXT +\(-4\)\n", header), "SYS_NEXT is -4")
-        check(re.search(r"#define SYS_LOW +\(-2147483647 - 1\)\n", header),
-              "the smallest one is written so that it is an int")
-        check(re.search(r"#define PARAM_MODE_NONE +\(-1\)\n", header), "a mode can be -1")
-        check(re.search(r"#define SYS_NAV +\(16U\)\n", header), "the others are as before")
-
-        # -1 and 0xFFFFFFFF are the same 32 bits in the tag
-        api.set_defines({"list": "systemNames", "values": [
-            "SYS_UNKNOWN = 0", "SYS_NAV = -1", "SYS_GPS = 0xFFFFFFFF"]})
-        clash = [item["message"] for item in api.state({})["diagnostics"]
-                 if item["code"] == "DEF005"]
-        equal(len(clash), 1, "-1 and 0xFFFFFFFF clash")
-        check("SYS_NAV" in clash[0] and "SYS_GPS" in clash[0] and "0xFFFFFFFF" in clash[0],
-              f"it names both and says why: {clash}")
+        check(result["success"], f"valid byte limits: {result['message']}")
     finally:
         choices.CHOICES_FILE = real
 
@@ -3286,7 +3253,7 @@ CASES: List[Tuple[str, Callable[[Path], None]]] = [
     ("an emptied free tag is no tag", test_an_emptied_free_tag_is_no_tag),
     ("the free tags have columns", test_the_free_tags_have_columns),
     ("the template keeps its numbers", test_the_template_keeps_its_numbers),
-    ("a list number can be negative", test_a_list_number_can_be_negative),
+    ("smart tag limits", test_smart_tag_limits),
     ("the title names the project file", test_the_title_names_the_project_file),
     ("a renamed project file opens", test_a_renamed_project_file_opens),
     ("every drive can be reached", test_every_drive_can_be_reached),

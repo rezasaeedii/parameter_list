@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Dict, List
 
 from ...config import FORMAT_SMART_DATA
-from ...errors import DiagnosticCollector
-from ...model.defines import GENERATED_DEFINES
+from ...errors import DiagnosticCollector, SourceLocation
+from ...model.defines import GENERATED_DEFINES, type_enum_member
 from ...model.parameter import Parameter
 from ...model.parameter_list import PATH_SEPARATOR, ParameterList, index_groups
 from ...model.tags import TAG_REGISTRY
 from ...naming import (array_size_macro, index_macro, is_reserved_keyword,
-                       is_valid_c_identifier, offset_total_macro,
+                       is_valid_c_identifier, offset_total_macro, tag_quantity_macro, type_quantity_macro,
                        smart_data_symbol, strip_array_indices, struct_type_name)
 from .rule_base import ValidationRule, enabled_nodes
 
@@ -133,6 +133,21 @@ class IndexMacroCollisionRule(ValidationRule):
             claim(offset_total_macro(spec.tag_id, offset_prefix),
                   f"the size of the '{spec.tag_id}' tag area")
 
+        count_names = set()
+        if self.config.output.format == FORMAT_SMART_DATA:
+            for spec in TAG_REGISTRY:
+                name = tag_quantity_macro(spec.tag_id, offset_prefix)
+                count_names.add(name)
+                claim(name, f"the count of '{spec.tag_id}'")
+            for param_type in model.defines.smart_types:
+                name = type_quantity_macro(param_type, offset_prefix)
+                count_names.add(name)
+                claim(name, f"the count of '{param_type}'")
+            for param_type in model.defines.custom_types:
+                name = type_enum_member(param_type)
+                count_names.add(name)
+                claim(name, "a custom parameter type")
+
         # ---- one array size macro per array *declaration* -------------------
         # Not per leaf and not per parameter: an array field belongs to its
         # structure type, so 'MyStr.alive' and 'MyStr2.alive' of type 'Stest' are
@@ -183,6 +198,7 @@ class IndexMacroCollisionRule(ValidationRule):
 
         # A macro also expands in a C member access, and can pre-empt one
         # of the guarded system/mode defines even when the C compiler is silent.
+        group_macros.update(count_names)
         if group_macros:
             for column in GENERATED_DEFINES:
                 for name in model.defines.get(column):
@@ -196,11 +212,14 @@ class IndexMacroCollisionRule(ValidationRule):
         # ---- report -------------------------------------------------------
         for name, owners in claimed.items():
             reported = [item for item in owners if item[1] is not None]
-            if len(owners) < 2 or not reported:
+            if len(owners) < 2 or (not reported and name not in count_names):
                 continue
             described = "; ".join(
                 reason + (f" of '{shown}'" if shown else "")
                 for reason, _item, shown in owners)
+            if not reported:
+                diagnostics.error("NAME004", f"'{name}' has conflicting meanings: {described}.",
+                                  SourceLocation(file=", ".join(model.source_files) or None))
             for _reason, parameter, _shown in reported:
                 diagnostics.error(
                     "NAME004",

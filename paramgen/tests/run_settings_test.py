@@ -62,12 +62,12 @@ LIST_XML = """<?xml version='1.0' encoding='utf-8'?>
       <Description>How fast.</Description>
     </Parameter>
     <Parameter name="Box" kind="struct" enable="true" userName="Box"
-               type="MONITORING" arraySize="1" logId="20">
+               type="MONITORING" arraySize="1">
       <Source /><Limits />
       <Tags>
         <Tag id="SystemName" kind="enum" value="SYS_NAV" />
         <Tag id="ResetProof" kind="boolean" value="false" />
-        <Tag id="Loggable" kind="boolean" value="true" />
+        <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_USER" />
       </Tags>
@@ -190,6 +190,16 @@ case("codegen.quantity_define", "PARAM_COUNT",
 case("codegen.extra_includes", ["app_flags.h"],
      lambda root, text: "app_flags.h" in read(root, "out/cg_parameter_list.c"),
      "extra #include lines")
+case("codegen.emit_name", False,
+     lambda root, text: read(root, "out/cg_parameter_list.c").count(".pName = NULL,") == 2
+                        and "strcmp(" not in read(root, "out/cg_parameter_list.c"),
+     "omit parameter names and disable name lookup")
+case("codegen.emit_user_name", False,
+     lambda root, text: read(root, "out/cg_parameter_list.c").count(".pUserName = NULL,") == 2,
+     "omit even loggable user names")
+case("codegen.emit_non_loggable_user_name", True,
+     lambda root, text: '.pUserName = "Count",' in read(root, "out/cg_parameter_list.c"),
+     "include labels on non-loggable fields")
 case("codegen.emit_description", False,
      lambda root, text: "How fast." not in read(root, "out/cg_parameter_list.c"),
      "descriptions kept out of the generated code")

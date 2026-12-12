@@ -5,12 +5,13 @@ Read ``generate()`` from top to bottom: it is the generated file, in order.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import List, Optional, Tuple
 
-from ...model.defines import GENERATED_DEFINES
+from ...model.defines import BUILTIN_TYPES, GENERATED_DEFINES, type_enum_member
 from ...model.parameter_list import index_groups
 from ...model.tags import TAG_REGISTRY
-from ...naming import index_macro
+from ...naming import index_macro, tag_quantity_macro, type_quantity_macro
 from ..literals import define_number_literal
 from .file_builder import FileBuilder
 
@@ -58,6 +59,18 @@ class ParameterListDefinesHeader(FileBuilder):
             text += self.define.generate_aligned_block(array_entries)
             text += "\n"
 
+        text += self.comment.generate_line("Number of enabled values per parameter type")
+        prefix = self.config.codegen.offset_define_prefix
+        counts = Counter(p.param_type.strip().upper() for p in self.parameters)
+        text += self.define.generate_aligned_block([
+            (type_quantity_macro(name, prefix), f"({counts[name]}U)", None)
+            for name in self.model.defines.smart_types])
+        text += "\n"
+
+        text += self.comment.generate_line("Number of enabled values with a nonzero tag")
+        text += self.define.generate_aligned_block(self._tag_quantity_entries())
+        text += "\n"
+
         text += self.comment.generate_line("Total size used by every tag")
         text += self.define.generate_aligned_block(self._tag_total_entries())
         text += "\n"
@@ -67,6 +80,14 @@ class ParameterListDefinesHeader(FileBuilder):
         # each only #ifndef: the firmware may define SYS_NAV itself, and then
         # its definition is the one used.
         text += self._list_defines()
+
+        custom = self.model.defines.custom_types
+        if custom:
+            text += self.comment.generate_line("Additional parameter types in drop-down order")
+            text += self.define.generate_aligned_block([
+                (type_enum_member(name), f"((eParameterType){index}U)", None)
+                for index, name in enumerate(custom, start=len(BUILTIN_TYPES))])
+            text += "\n"
 
         # A tag's MemoryOffset used to be a macro here as well - one per
         # (tag, parameter) pair - so it could be poured into the descriptor
@@ -119,6 +140,32 @@ class ParameterListDefinesHeader(FileBuilder):
         return [(self.array_size_of_name(declaration), f"({size}U)",
                  f"Number of elements of '{declaration}'")
                 for declaration, size, _node in self.model.array_declarations()]
+
+    def _tag_quantity_entries(self) -> List[Tuple[str, str, Optional[str]]]:
+        # Byte offsets reserve space even for an explicitly assigned zero.
+        # Counts instead use the numeric value stored in the descriptor.
+        prefix = self.config.codegen.offset_define_prefix
+        numbers = {name: n for column in GENERATED_DEFINES
+                   for name, n in self.model.defines.numbered(column)}
+        entries = []
+        for spec in TAG_REGISTRY:
+            count = 0
+            external = Counter()
+            for parameter in self.parameters:
+                value = parameter.effective_tag(spec.tag_id)
+                if isinstance(value, str):
+                    value = value.strip()
+                    value = numbers.get(value, value)
+                if isinstance(value, str) and value:
+                    # A free tag may name a firmware constant known only to C.
+                    external[value] += 1
+                elif value:
+                    count += 1
+            terms = [f"{count}U"] + [
+                f"(((uint32_t)({name}) != 0U) ? {n}U : 0U)" for name, n in external.items()]
+            entries.append((tag_quantity_macro(spec.tag_id, prefix),
+                            "(" + " + ".join(terms) + ")", None))
+        return entries
 
     def _tag_total_entries(self) -> List[Tuple[str, str, Optional[str]]]:
         entries: List[Tuple[str, str, Optional[str]]] = []

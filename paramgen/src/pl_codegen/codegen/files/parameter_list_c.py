@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from ...model.defines import type_enum_member
 from ...model.parameter import Parameter
-from ...model.tags import TAG_REGISTRY, TagKind
+from ...model.tags import LOGGABLE_TAG, TAG_REGISTRY, TagKind
 from ..descriptor_layout import (FIELD_DESCRIPTION, FIELD_TYPE,
                                  FIELD_LOG_ID, FIELD_NAME, FIELD_SMART_DATA,
                                  FIELD_USER_NAME)
@@ -40,7 +40,8 @@ class ParameterListSource(FileBuilder):
         text += self.include.generate(self.list_header)
         text += "\n"
         text += self.include.generate("stddef.h", standard=True)
-        text += self.include.generate("string.h", standard=True)
+        if self.config.codegen.emit_name:
+            text += self.include.generate("string.h", standard=True)
         text += "\n"
         text += self.include.generate("smart_data.h")
         text += self.include.generate(self.smart_data_header)
@@ -135,14 +136,16 @@ class ParameterListSource(FileBuilder):
         # describe it.
         smart_data = f"(void *)&{self.smart_data_of(parameter)}"
 
+        options = self.config.codegen
+        name = escape_string(parameter.name) if options.emit_name else "NULL"
+        include_label = options.emit_user_name and (
+            options.emit_non_loggable_user_name or parameter.has_active_tag(LOGGABLE_TAG))
+        label = escape_string(parameter.user_name or "") if include_label else "NULL"
         lines = [
-            f".{FIELD_NAME} = {escape_string(parameter.name)},",
-            # This value's own User Name - flatten() has already worked out
-            # which one that is - and "" for none, never NULL, like the
-            # description.
-            f".{FIELD_USER_NAME} = {escape_string(parameter.user_name or '')},",
-            f".{FIELD_TYPE} = {type_enum_member(parameter.param_type or 'MONITORING')},",
+            f".{FIELD_NAME} = {name},",
+            f".{FIELD_USER_NAME} = {label},",
             f".{FIELD_SMART_DATA} = {smart_data},",
+            f".{FIELD_TYPE} = {type_enum_member(parameter.param_type or 'MONITORING')},",
             # effective_log_id, not log_id: a number left on a value that is
             # not logged has no meaning, and 0 is what the table stores for it.
             f".{FIELD_LOG_ID} = {parameter.effective_log_id or 0}U,",
@@ -152,9 +155,7 @@ class ParameterListSource(FileBuilder):
             value = parameter.effective_tag(spec.tag_id)
             if spec.kind is TagKind.BOOLEAN and value is None:
                 value = False
-            # A tag field is a bare uint32_t now: its offset moved out of the
-            # descriptor entirely, and lives only in cg_parameter_list_table.h.
-            lines.append(f".{spec.descriptor_field} = {tag_value_literal(value)},")
+            lines.append(f".{spec.descriptor_field} = {tag_value_literal(value, spec.bits)},")
 
         lines.append(f".{FIELD_DESCRIPTION} = {escape_string(self.description_of(parameter))}")
         return lines
@@ -245,6 +246,12 @@ class ParameterListSource(FileBuilder):
         return text + "\n"
 
     def _generate_get_by_name(self) -> str:
+        if not self.config.codegen.emit_name:
+            return (self.comment.generate_doc("Names disabled in project settings. Always returns NULL.")
+                    + self.function.generate_begin(DESCRIPTOR_TYPE, GET_BY_NAME_FUNCTION,
+                                                   "const char *pName")
+                    + self.function.generate_body("(void)pName;\nreturn NULL;")
+                    + self.function.generate_end() + "\n")
         tab = self.tab
         symbol = self.descriptor_symbol
         body = "uint16_t index = 0U;\n"

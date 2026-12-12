@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Tuple
 
+from ...config import FORMAT_SMART_DATA
 from ...errors import DiagnosticCollector, SourceLocation
 from ...model.defines import (DEFINE_NUMBER_MAX, DEFINE_NUMBER_MIN, GENERATED_DEFINES,
                               define_tag_value)
@@ -95,27 +96,26 @@ class DefinesSheetRule(ValidationRule):
             # number changed in the dialog never reached it.)
             self._check_numbers(model, column, location, diagnostics)
 
-    @staticmethod
-    def _check_numbers(model: ParameterList, column: str, location: SourceLocation,
+    def _check_numbers(self, model: ParameterList, column: str, location: SourceLocation,
                        diagnostics: DiagnosticCollector) -> None:
         """Every name of the list a number of its own, that fits the tag.
 
-        Two numbers clash when the tag holds the same 32 bits for both: -1 and
+        For param_table two numbers may share a 32-bit representation: -1 and
         0xFFFFFFFF are one value to the firmware.
         """
+        smart = self.config.output.format == FORMAT_SMART_DATA
+        low, high = (0, 255) if smart else (DEFINE_NUMBER_MIN, DEFINE_NUMBER_MAX)
         taken: Dict[int, Tuple[str, int]] = {}
         clashes: List[Tuple[str, int, str, int]] = []
         for name, number in model.defines.numbered(column):
-            if number < DEFINE_NUMBER_MIN or number > DEFINE_NUMBER_MAX:
+            if not low <= number <= high:
                 diagnostics.error(
                     "DEF006",
                     f"{name} in the '{column}' list is {number}, which does not fit "
-                    f"the 32-bit tag it is stored in ({DEFINE_NUMBER_MIN} to "
-                    f"{DEFINE_NUMBER_MAX}).",
+                    f"the {8 if smart else 32}-bit tag ({low} to {high}).",
                     location,
-                    hint=f"Give {name} a number from {DEFINE_NUMBER_MIN} to "
-                         f"{DEFINE_NUMBER_MAX} in ⚙ › Drop-down lists… - a name without "
-                         f"one takes the number after the line above it.")
+                    hint=f"Give {name} a number from {low} to {high} in ⚙ › Drop-down lists… "
+                         f"A name without one takes the number after the line above it.")
                 continue
             stored = define_tag_value(number)
             if stored in taken:

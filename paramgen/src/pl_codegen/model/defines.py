@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+# These values have fixed IDs in parameter_descriptor.h, independent of list order.
+BUILTIN_TYPES = ("MONITORING", "SETTING", "COMMAND")
+
 #: Names of the drop-down lists.
 COLUMN_TYPES = "TYPE"
 COLUMN_VALUE_TYPES = "VALUE TYPES"
@@ -19,7 +22,7 @@ COLUMN_BOOLEANS = "BOOLEANS"
 #: written ``#ifndef`` it is defined already.  (Asked for.)
 GENERATED_DEFINES: Tuple[str, ...] = (COLUMN_SYSTEM_NAMES, COLUMN_PARAM_MODES)
 
-#: The largest number one of them can have: it is stored in a uint32_t tag.
+#: Shared choices can contain full-width numbers for param_table. Smart Data validates 0..255.
 DEFINE_NUMBER_MAX = 0xFFFFFFFF
 
 #: The smallest: a negative number is allowed too, as far as an int32_t goes.
@@ -89,6 +92,15 @@ class Defines:
     @property
     def param_types(self) -> List[str]:
         return self.get(COLUMN_TYPES)
+
+    @property
+    def smart_types(self) -> List[str]:
+        """Canonical type names in drop-down order, including unused choices."""
+        return [name.strip().upper() for name in self.param_types] or list(BUILTIN_TYPES)
+
+    @property
+    def custom_types(self) -> List[str]:
+        return [name for name in self.smart_types if name not in BUILTIN_TYPES]
 
     @property
     def types(self) -> List[str]:

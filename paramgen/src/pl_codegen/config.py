@@ -180,6 +180,9 @@ class StyleConfig:
 
 @dataclass
 class CodegenConfig:
+    emit_name: bool = True
+    emit_user_name: bool = True
+    emit_non_loggable_user_name: bool = False
     emit_description: bool = True
     emit_unit: bool = True
     emit_generation_info: bool = True

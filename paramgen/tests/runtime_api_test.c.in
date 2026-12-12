@@ -2,6 +2,7 @@
 #include "test_type.h"
 #include "parameter_descriptor.h"
 #include <float.h>
+#include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,8 +17,21 @@
 static SmartData data;
 static sSmartDataCore different = { .TypeInfo = { .Type = eSMART_DATA_TYPE_INVALID } };
 static const sParameterDescriptor rows[] = {
-    { .pSmartData = &data }, { .pSmartData = &different }, { .pSmartData = NULL }
+    { .pSmartData = &data, .Type = ePARAMETER_TYPE_SETTING, .TagResetProof = 1 }, { .pSmartData = &different }, { .pSmartData = NULL }
 };
+static unsigned depth, entries, settings, resetProofs;
+void test_enter(void) { assert(depth == 0); ++depth; ++entries; }
+void test_exit(void) { assert(depth == 1); --depth; }
+
+void fParameterDescriptor_ParameterResetProofWriteCompletedCallback(void *sender, void *args) {
+    assert(depth == 0 && sender == &rows[0] && args == NULL);
+    ++resetProofs;
+}
+void fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback(void *sender, void *args) {
+    assert(depth == 0 && sender == &rows[0] && args == NULL);
+    ++settings;
+}
+
 static uint64_t now;
 static unsigned notifications;
 static void *lastSender;
@@ -122,6 +136,10 @@ static int test_smart_data(void) {
     CHECK(SD(Write)(NULL, &one) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(Write)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(Read)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(ReadAndGetTimestampUs)(NULL, &out, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(ReadAndGetTimestampUs)(&data, NULL, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(ReadAndGetTimestampUs)(&data, &out, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(entries > 0 && depth == 0);
     return 0;
 }
 
@@ -167,8 +185,9 @@ static int test_descriptor(void) {
     CHECK(PL(ReadIfIsNewForIdAndGetTimestamp)(0, &out, ePARAMETER_DESCRIPTOR_USER_ID_1, &stamp)
           == ePARAMETER_DESCRIPTOR_OK && stamp == 50);
     CHECK(PL(ReadIfIsNewForId)(0, &out, ePARAMETER_DESCRIPTOR_USER_ID_QTY) == ePARAMETER_DESCRIPTOR_ERROR_READ);
-    CHECK(notifications == 0);
+    CHECK(notifications == 0 && settings == 4 && resetProofs == 4);
     CHECK(PL(WriteAndNotify)(0, one) == ePARAMETER_DESCRIPTOR_OK);
+    CHECK(settings == 5 && resetProofs == 5 && depth == 0);
     CHECK(notifications == 1 && lastSender == &rows[0] && lastArgs == NULL);
     CHECK(PL(HasBeenWrittenSoFar)(0, &written) == ePARAMETER_DESCRIPTOR_OK && written);
     CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK);
