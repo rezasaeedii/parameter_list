@@ -26,6 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import List
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 #: The app folder.  The usage example and the templates ship with the app, so
@@ -42,6 +43,7 @@ if __name__ == "__main__":
 
 from pl_codegen.app_home import (DOCS_DIR, PARAMETER_DESCRIPTOR_DIR,  # noqa: E402
                                  PROJECT_FILE_NAME, SMART_DATA_DIR, SNIPPET_FILE)
+from pl_codegen import choices  # noqa: E402
 from pl_codegen.cli import main as generator_main  # noqa: E402
 from pl_codegen.logging_utils import (BOLD, BRIGHT_RED, CYAN,  # noqa: E402
                                             GREEN, YELLOW, colour_supported, paint)
@@ -281,6 +283,21 @@ def input_variants() -> List[dict]:
         {"label": "a structure array and no other array",
          "fixture": _STRUCT_ONLY_XML,
          "with_example": False})
+
+    # Compile with a different type list, zero-valued enum names, free tags
+    # and no stored names. Motor expands to two descriptors.
+    compact = ElementTree.fromstring(_STRUCT_ONLY_XML)
+    scalar, motor = compact.findall("./Parameters/Parameter")
+    scalar.set("type", "DIAGNOSTIC")
+    motor.set("type", "SETTING")
+    for tag, value in [("SystemName", "SYS_UNKNOWN"), ("ParamMode", "PARAM_MODE_NONE"),
+                       ("ResetProof", "true"), ("Loggable", "false")]:
+        motor.find(f"Tags/Tag[@id='{tag}']").set("value", value)
+    for row, number in [(scalar, "0"), (motor, "4294967295")]:
+        ElementTree.SubElement(row.find("Tags"), "Tag", id="Tag1", kind="free", value=number)
+    variants.append({"label": "index-only lookup, custom types and nonzero counts",
+                     "fixture": ElementTree.tostring(compact, encoding="unicode"),
+                     "with_example": False, "compact": True})
 
     numbered = ElementTree.fromstring(_STRUCT_ARRAY_XML)
     names = {"Car": "REZASAEEDI", "Wheels": "REZA34SAEEDI", "Speed": "reza23Po",
@@ -698,10 +715,17 @@ _NUMERIC_NAME_CHECKS = """
         return 1;
     }
     for (index = 0; index < PARAMETER_LIST_QTY; ++index) {
-        if (ParameterList[index].TagParamMode != (uint32_t)PARAM_MODE_USER) {
+        if (ParameterList[index].TagParamMode != (uint8_t)PARAM_MODE_USER) {
             puts("a nested array element lost the access mode of its owner");
             return 1;
         }
+    }
+    if (PARAMETER_LIST_TYPE_MONITORING_QTY != 11U || PARAMETER_LIST_TYPE_COMMAND_QTY != 0U
+        || PARAMETER_LIST_TAG_RESET_PROOF_QTY != 11U || PARAMETER_LIST_TAG_LOGGABLE_QTY != 11U
+        || PARAMETER_LIST_TAG_LOG_ENCRYPTION_QTY != 11U || PARAMETER_LIST_TAG_TAG1_QTY != 11U
+        || PARAMETER_LIST_TAG_SYSTEM_NAME_QTY != 11U || PARAMETER_LIST_TAG_PARAM_MODE_QTY != 11U) {
+        puts("wrong count for the nested array values");
+        return 1;
     }
     const uint32_t bytes = 2U * (sizeof(float32_t) + 4U * sizeof(int16_t)) + sizeof(uint32_t);
     if (fParameterList_GetSystemNameSize() != bytes || fParameterList_GetParamModeSize() != bytes
@@ -929,6 +953,11 @@ static uint64_t fChrono_GetContinuousTickUs(void) { return 0U; }
 #endif
 """
 
+def write_firmware_stubs(folder: Path) -> None:
+    (folder / "chrono.h").write_text(_CHRONO_STUB_H, encoding="utf-8")
+    shutil.copyfile(SMART_DATA_DIR / "smart_data_config_template.h", folder / "smart_data_config.h")
+
+
 def compile_c(work_dir: Path, includes: List[str], with_example: bool = True) -> bool:
     """The example uses the demo parameters, so it only fits the XML model."""
     sources = [
@@ -956,7 +985,7 @@ def compile_c(work_dir: Path, includes: List[str], with_example: bool = True) ->
 
 
 def compile_smart_data_alone(work_dir: Path, stub_dir: Path) -> bool:
-    """smart_data needs nothing but itself (and the firmware's chrono.h).
+    """smart_data uses the firmware's clock and critical-section hooks.
 
     Index-based operations live in parameter_descriptor. Compile smart_data.c
     with only its own headers and the clock stub to check that dependency.
@@ -1051,6 +1080,35 @@ void fParameterDescriptor_ParameterWriteCompletedCallback(void *sender, void *pE
 
 _MAIN_HEAD_WITH_EXAMPLE = _MAIN_HEAD + '#include "parameter_list_usage_example.h"\n'
 
+_COMPACT_MAIN = """
+#ifdef PARAMETER_LIST_TYPE_MONITORING_QTY
+#error Removed types must have no count macro.
+#endif
+int main(void) {
+    if (fParameterList_Init() != 0 || fParameterList_GetByName("Azimuth") != NULL
+        || fParameterList_GetByName(NULL) != NULL || PARAMETER_LIST_QTY != 3U) return 1;
+    for (uint16_t i = 0; i < PARAMETER_LIST_QTY; ++i) {
+        const sParameterDescriptor *p = fParameterList_GetByIndex(i);
+        if (!p || !p->pSmartData || p->pName || p->pUserName) return 2;
+        if (sizeof(p->TagSystemName) != 1 || sizeof(p->TagLoggable) != 1
+            || sizeof(p->TagLogEncryption) != 1 || sizeof(p->TagParamMode) != 1
+            || sizeof(p->TagResetProof) != 4 || sizeof(p->Tag1) != 4) return 3;
+    }
+    if (ParameterList[AZIMUTH].TagSystemName != 255U || ParameterList[AZIMUTH].TagParamMode != 255U)
+        return 5;
+    if (ParameterList[AZIMUTH].Type != ePARAMETER_TYPE_DIAGNOSTIC
+        || ParameterList[MOTOR].Type != ePARAMETER_TYPE_SETTING
+        || ParameterList[MOTOR].Tag1 != UINT32_MAX
+        || PARAMETER_LIST_TYPE_SETTING_QTY != 2U || PARAMETER_LIST_TYPE_COMMAND_QTY != 0U
+        || PARAMETER_LIST_TYPE_DIAGNOSTIC_QTY != 1U || PARAMETER_LIST_TAG_TAG1_QTY != 2U
+        || PARAMETER_LIST_TAG_PARAM_MODE_QTY != 1U || PARAMETER_LIST_TAG_SYSTEM_NAME_QTY != 1U
+        || PARAMETER_LIST_TAG_RESET_PROOF_QTY != 2U || PARAMETER_LIST_TAG_LOGGABLE_QTY != 1U
+        || PARAMETER_LIST_TAG_LOG_ENCRYPTION_QTY != 0U) return 4;
+    puts("compact table verified");
+    return 0;
+}
+"""
+
 _MAIN_BODY = """
 int main(void) {
     uint16_t index = 0U;
@@ -1077,9 +1135,8 @@ int main(void) {
             printf("no smart data for %s\\n", pDescriptor->pName);
             return 1;
         }
-        /* Every row carries a User Name - "" at worst, never NULL - so a
-           printf("%s") of it is always safe. */
-        if (pDescriptor->pUserName == NULL || pDescriptor->pDescription == NULL) {
+        if ((pDescriptor->pUserName != NULL) != (pDescriptor->TagLoggable != 0U)
+            || pDescriptor->pDescription == NULL) {
             printf("a string of %s is NULL\\n", pDescriptor->pName);
             return 1;
         }
@@ -1400,17 +1457,31 @@ def check_one(variant: dict, with_example: bool) -> bool:
 
         print("  1/5 generating the code ...")
         config_path = write_config(work_dir, {"model_files": files})
-        exit_code = generator_main(["--config", str(config_path), "--quiet"])
+        compact = variant.get("compact", False)
+        choice_file = choices.CHOICES_FILE
+        if compact:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["codegen"].update(emit_name=False, emit_user_name=False)
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            choice_file = work_dir / "choices.json"
+            choice_file.write_text(json.dumps({
+                "paramTypes": ["COMMAND", "DIAGNOSTIC", "SETTING"],
+                "systemNames": ["SYS_UNKNOWN", "SYS_NAV"],
+                "paramModes": ["PARAM_MODE_NONE", "PARAM_MODE_USER"],
+                "numbers": {"systemNames": {"SYS_NAV": 255}, "paramModes": {"PARAM_MODE_USER": 255}},
+            }), encoding="utf-8")
+        with patch.object(choices, "CHOICES_FILE", choice_file):
+            exit_code = generator_main(["--config", str(config_path), "--quiet"])
         if exit_code != 0:
             print(f"  FAILED: the generator returned {exit_code} on the test fixture.")
             return False
 
-        (work_dir / "main.c").write_text(
-            main_source(with_example, variant.get("extra_checks", "")),
-            encoding="utf-8")
+        source = (_MAIN_HEAD + _COMPACT_MAIN if compact else
+                  main_source(with_example, variant.get("extra_checks", "")))
+        (work_dir / "main.c").write_text(source, encoding="utf-8")
         stub_dir = work_dir / "stubs"
         stub_dir.mkdir(exist_ok=True)
-        (stub_dir / "chrono.h").write_text(_CHRONO_STUB_H, encoding="utf-8")
+        write_firmware_stubs(stub_dir)
         includes = [f"-I{DOCS_DIR / 'example'}",
                     f"-I{SMART_DATA_DIR}",
                     f"-I{PARAMETER_DESCRIPTOR_DIR}",

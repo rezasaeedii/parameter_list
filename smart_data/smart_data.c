@@ -20,6 +20,7 @@
 
 /* Includes ----------------------------------------------------------------- */
 #include "smart_data.h"
+#include "smart_data_config.h"
 
 #include "chrono.h"
 
@@ -71,14 +72,16 @@
 
 /* Restore the stored default and the initial read/write history. Integer
  * constructors can install an enum validator that also applies after reset. */
-#define RESET_VALUE_(pSd_)                                               \
-    do {                                                                 \
-        ASSERT_NOT_NULL_(pSd_);                                          \
-        (pSd_)->Value = (pSd_)->_defaultValue;                           \
-        (pSd_)->_core.TimestampUs = 0ULL;                                \
-        (pSd_)->_core.LastReadTimestampUs = 0ULL;                        \
-        (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;            \
-        (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;        \
+#define RESET_VALUE_(pSd_)                                                                              \
+    do {                                                                                                \
+        ASSERT_NOT_NULL_(pSd_);                                                                         \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
+        (pSd_)->Value = (pSd_)->_defaultValue;                                                          \
+        (pSd_)->_core.TimestampUs = 0ULL;                                                               \
+        (pSd_)->_core.LastReadTimestampUs = 0ULL;                                                       \
+        (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;                                           \
+        (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = FALSE;                                       \
+        SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
     } while (0)
 
 /**
@@ -140,6 +143,32 @@ do {                                                                            
     }                                                                                                   \
 } while (0)
 
+/* The condition, value, timestamp and reader flags belong to one snapshot.
+ * No validation or early return is allowed between ENTER and EXIT. */
+#define READ_WHEN_(sd_, out_, stamp_, condition_, clearMask_, error_)                                   \
+    do {                                                                                                \
+        uint64_t *const stampOut_ = (stamp_);                                                           \
+        bool_t accepted_;                                                                               \
+        ASSERT_NOT_NULL_(sd_);                                                                          \
+        ASSERT_NOT_NULL_(out_);                                                                         \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
+        accepted_ = (condition_);                                                                       \
+        if (accepted_) {                                                                                \
+            *(out_) = (sd_)->Value;                                                                     \
+            (sd_)->_core.LastReadTimestampUs = (sd_)->_core.TimestampUs;                                \
+            if (stampOut_ != NULL) {                                                                    \
+                *stampOut_ = (sd_)->_core.TimestampUs;                                                  \
+            }                                                                                           \
+            if ((clearMask_) != 0U) {                                                                   \
+                (sd_)->_core.ReadWriteStatus.UserFlags &= ~(clearMask_);                                \
+            }                                                                                           \
+        }                                                                                               \
+        SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
+        if (!accepted_) {                                                                               \
+            return (error_);                                                                            \
+        }                                                                                               \
+    } while (0)
+
 /**
  * @brief Reads the current value of the smart data.
  *
@@ -148,11 +177,10 @@ do {                                                                            
  */
 #define READ_(pSd_, pVal_)                                                                              \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        ASSERT_NOT_NULL_(pVal_);                                                                        \
-        *pVal_ = (pSd_)->Value;                                                                         \
-        (pSd_)->_core.LastReadTimestampUs = (pSd_)->_core.TimestampUs;                                  \
-    } while(0)
+        READ_WHEN_(pSd_, pVal_, NULL,                                                                   \
+                   TRUE,                                                                                \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
+    } while (0)
 
 /**
  * @brief Reads the current value and retrieves its timestamp.
@@ -164,9 +192,10 @@ do {                                                                            
 #define READ_AND_GET_TIMESTAMP_US_(pSd_, pVal_, pTsUs_)                                                 \
     do {                                                                                                \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
-        READ_(pSd_, pVal_);                                                                             \
-        *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
-    } while(0)
+        READ_WHEN_(pSd_, pVal_, pTsUs_,                                                                 \
+                   TRUE,                                                                                \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
+    } while (0)
 
 /**
  * @brief Reads the smart data only if its value differs from a reference value.
@@ -178,14 +207,11 @@ do {                                                                            
  */
 #define READ_IF_CHANGED_(pSd_, pReferenceValue_, pVal_)                                                 \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
         ASSERT_NOT_NULL_(pReferenceValue_);                                                             \
-        if(*(pReferenceValue_) != ((pSd_)->Value)) {                                                    \
-            READ_(pSd_, pVal_);                                                                         \
-        } else {                                                                                        \
-            return eSMART_DATA_ERROR_DATA_NOT_CHANGED;                                                  \
-        }                                                                                               \
-    } while(0)
+        READ_WHEN_(pSd_, pVal_, NULL,                                                                   \
+                   *(pReferenceValue_) != (pSd_)->Value,                                                \
+                   0U, eSMART_DATA_ERROR_DATA_NOT_CHANGED);                                             \
+    } while (0)
 
 /**
  * @brief Reads the smart data and its timestamp only if its value differs from
@@ -199,9 +225,11 @@ do {                                                                            
 #define READ_IF_CHANGED_AND_GET_TIMESTAMP_US_(pSd_, pReferenceValue_, pVal_, pTsUs_)                    \
     do {                                                                                                \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
-        READ_IF_CHANGED_(pSd_, pReferenceValue_, pVal_);                                                \
-        *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
-    } while(0)
+        ASSERT_NOT_NULL_(pReferenceValue_);                                                             \
+        READ_WHEN_(pSd_, pVal_, pTsUs_,                                                                 \
+                   *(pReferenceValue_) != (pSd_)->Value,                                                \
+                   0U, eSMART_DATA_ERROR_DATA_NOT_CHANGED);                                             \
+    } while (0)
 
 /**
  * @brief Checks if the `ts_` is a newer timestamp than `ref_`.
@@ -221,13 +249,10 @@ do {                                                                            
  */
 #define READ_IF_IS_NEWER_THAN_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                  \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        if (IS_NEWER_(pSd_->_core.TimestampUs, timestampUs_)) {                                         \
-            READ_(pSd_, pVal_);                                                                         \
-        } else {                                                                                        \
-            return eSMART_DATA_ERROR_NO_NEW_DATA;                                                       \
-        }\
-    } while(0)
+        READ_WHEN_(pSd_, pVal_, NULL,                                                                   \
+                   IS_NEWER_((pSd_)->_core.TimestampUs, timestampUs_),                                  \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
+    } while (0)
 
 /**
  * @brief Reads the smart data if its timestamp is newer than the specified timestamp and retrieves its timestamp.
@@ -240,9 +265,10 @@ do {                                                                            
 #define READ_IF_IS_NEWER_THAN_TIMESTAMP_US_AND_GET_TIMESTAMP_US_(pSd_, pVal_, timestampUs_, pTsUs_)     \
     do {                                                                                                \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
-        READ_IF_IS_NEWER_THAN_TIMESTAMP_US_(pSd_, pVal_, timestampUs_);                                 \
-        *pTsUs_ = (pSd_)->_core.TimestampUs;                                                            \
-    } while(0)
+        READ_WHEN_(pSd_, pVal_, pTsUs_,                                                                 \
+                   IS_NEWER_((pSd_)->_core.TimestampUs, timestampUs_),                                  \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
+    } while (0)
 
 /**
  * @brief Reads the smart data only if it has been updated within the specified duration.
@@ -253,13 +279,9 @@ do {                                                                            
  */
 #define READ_IF_IS_UPDATED_WITHIN_US_(pSd_, pVal_, durationUs_)                                         \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        ASSERT_NOT_NULL_(pVal_);                                                                        \
-        if ((fChrono_GetContinuousTickUs() - (pSd_)->_core.TimestampUs) <= (durationUs_)) {             \
-            READ_(pSd_, pVal_);                                                                         \
-        } else {                                                                                        \
-            return eSMART_DATA_ERROR_NO_NEW_DATA;                                                       \
-        }                                                                                               \
+        READ_WHEN_(pSd_, pVal_, NULL,                                                                   \
+                   (fChrono_GetContinuousTickUs() - (pSd_)->_core.TimestampUs) <= (durationUs_),        \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
     } while (0)
 
 /**
@@ -273,8 +295,9 @@ do {                                                                            
 #define READ_IF_IS_UPDATED_WITHIN_US_AND_GET_TIMESTAMP_US_(pSd_, pVal_, durationUs_, pTsUs_)            \
     do {                                                                                                \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
-        READ_IF_IS_UPDATED_WITHIN_US_(pSd_, pVal_, durationUs_);                                        \
-        *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
+        READ_WHEN_(pSd_, pVal_, pTsUs_,                                                                 \
+                   (fChrono_GetContinuousTickUs() - (pSd_)->_core.TimestampUs) <= (durationUs_),        \
+                   0U, eSMART_DATA_ERROR_NO_NEW_DATA);                                                  \
     } while (0)
 
 /**
@@ -286,15 +309,11 @@ do {                                                                            
  */
 #define READ_IF_IS_NEW_FOR_ID_(pSd_, pVal_, userId_)                                                    \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        ASSERT_NOT_NULL_(pVal_);                                                                        \
         CHECK_USER_ID_(userId_);                                                                        \
-        if (((pSd_)->_core.ReadWriteStatus.UserFlags & (1U << (uint32_t)(userId_))) != 0U) {            \
-            READ_(pSd_, pVal_);                                                                         \
-            (pSd_)->_core.ReadWriteStatus.UserFlags &= ~(1U << (uint32_t)(userId_));                    \
-        } else {                                                                                        \
-            return eSMART_DATA_ERROR_NO_NEW_DATA;                                                       \
-        }                                                                                               \
+        const uint32_t mask_ = 1U << (uint32_t)(userId_);                                               \
+        READ_WHEN_(pSd_, pVal_, NULL,                                                                   \
+                   ((pSd_)->_core.ReadWriteStatus.UserFlags & mask_) != 0U,                             \
+                   mask_, eSMART_DATA_ERROR_NO_NEW_DATA);                                               \
     } while (0)
 
 /**
@@ -308,8 +327,11 @@ do {                                                                            
 #define READ_IF_IS_NEW_FOR_ID_AND_GET_TIMESTAMP_US_(pSd_, pVal_, userId_, pTsUs_)                       \
     do {                                                                                                \
         ASSERT_NOT_NULL_(pTsUs_);                                                                       \
-        READ_IF_IS_NEW_FOR_ID_(pSd_, pVal_, userId_);                                                   \
-        *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
+        CHECK_USER_ID_(userId_);                                                                        \
+        const uint32_t mask_ = 1U << (uint32_t)(userId_);                                               \
+        READ_WHEN_(pSd_, pVal_, pTsUs_,                                                                 \
+                   ((pSd_)->_core.ReadWriteStatus.UserFlags & mask_) != 0U,                             \
+                   mask_, eSMART_DATA_ERROR_NO_NEW_DATA);                                               \
     } while (0)
 
 /**
@@ -319,15 +341,27 @@ do {                                                                            
  * @param pVal_ Pointer to the value to be written.
  * @param timestampUs_ Timestamp associated with the value in microseconds.
  */
-#define WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                             \
+#define WRITE_WHEN_(pSd_, pVal_, timestampUs_, condition_)                                              \
     do {                                                                                                \
+        bool_t accepted_;                                                                               \
         ASSERT_NOT_NULL_(pSd_);                                                                         \
         ASSERT_NOT_NULL_(pVal_);                                                                        \
-        (pSd_)->Value = *(pVal_);                                                                       \
-        (pSd_)->_core.TimestampUs = (timestampUs_);                                                     \
-        (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = TRUE;                                        \
-        (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;                                           \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
+        accepted_ = (condition_);                                                                       \
+        if (accepted_) {                                                                                \
+            (pSd_)->Value = *(pVal_);                                                                   \
+            (pSd_)->_core.TimestampUs = (timestampUs_);                                                 \
+            (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = TRUE;                                    \
+            (pSd_)->_core.ReadWriteStatus.UserFlags = UINT32_MAX;                                       \
+        }                                                                                               \
+        SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
+        if (!accepted_) {                                                                               \
+            return eSMART_DATA_ERROR_DATA_NOT_CHANGED;                                                  \
+        }                                                                                               \
     } while (0)
+
+#define WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                             \
+    WRITE_WHEN_(pSd_, pVal_, timestampUs_, TRUE)
 
 /**
  * @brief Writes a value to the smart data and updates its write status and timestamp.
@@ -346,15 +380,7 @@ do {                                                                            
  * @param timestampUs_ Timestamp associated with the value in microseconds.
  */
 #define WRITE_IF_CHANGED_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                  \
-    do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        ASSERT_NOT_NULL_(pVal_);                                                                        \
-        if(*(pVal_) != ((pSd_)->Value)) {                                                               \
-            WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_);                                        \
-        } else {                                                                                        \
-            return eSMART_DATA_ERROR_DATA_NOT_CHANGED;                                                  \
-        }                                                                                               \
-    } while (0)
+    WRITE_WHEN_(pSd_, pVal_, timestampUs_, *(pVal_) != (pSd_)->Value)
 
 /**
  * @brief Writes a value to the smart data only if the new value differs from the current one, and updates its write status and timestamp.
@@ -409,7 +435,9 @@ do {                                                                            
 do {                                                                                                    \
     ASSERT_NOT_NULL_(pSd_);                                                                             \
     ASSERT_NOT_NULL_(pOutTimestampUs_);                                                                 \
+    SMART_DATA_CRITICAL_SECTION_ENTER_();                                                               \
     *(pOutTimestampUs_) = (pSd_)->_core.TimestampUs;                                                    \
+    SMART_DATA_CRITICAL_SECTION_EXIT_();                                                                \
 } while (0)
 
 /**

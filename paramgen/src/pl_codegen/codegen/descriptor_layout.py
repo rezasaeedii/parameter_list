@@ -29,7 +29,7 @@ FIELD_DESCRIPTION = "pDescription"
 #: *value*: an array declaration produces one row per element, so a count would
 #: always be 1, and the unit lives on the smart data object so that a value
 #: carries it wherever it is passed.
-LEADING_FIELDS: List[str] = [FIELD_NAME, FIELD_USER_NAME, FIELD_TYPE, FIELD_SMART_DATA,
+LEADING_FIELDS: List[str] = [FIELD_NAME, FIELD_USER_NAME, FIELD_SMART_DATA, FIELD_TYPE,
                              FIELD_LOG_ID]
 
 #: Fields that come after the tag fields, in declaration order.

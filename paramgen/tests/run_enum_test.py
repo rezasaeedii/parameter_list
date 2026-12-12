@@ -558,7 +558,7 @@ def test_the_generated_code_refuses_other_values(work):
         return
     stub = work / "stubs"
     stub.mkdir()
-    (stub / "chrono.h").write_text(compile_test._CHRONO_STUB_H, encoding="utf-8")
+    compile_test.write_firmware_stubs(stub)
     (work / "main.c").write_text(_MAIN, encoding="utf-8")
     includes = [f"-I{generated}", f"-I{ROOT / 'smart_data'}",
                 f"-I{ROOT / 'parameter_descriptor'}", f"-I{stub}"]

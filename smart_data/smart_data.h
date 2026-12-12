@@ -76,7 +76,7 @@ typedef enum {
     eSMART_DATA_ERROR_INVALID_USER_NUMBER,
     eSMART_DATA_ERROR_DATA_TYPE_NOT_SUPPORTED,
     eSMART_DATA_ERROR_NO_NEW_DATA,
-    eSMART_DATA_ERROR_DATA_NOT_CHANGED,
+    eSMART_DATA_ERROR_DATA_NOT_CHANGED
 
 } eSmartDataStatus;
 
@@ -147,7 +147,8 @@ typedef enum {
     eSMART_DATA_USER_ID_31,  /**< User ID 31 */
     eSMART_DATA_USER_ID_32,  /**< User ID 32 */
     eSMART_DATA_USER_ID_QTY  /**< Total number of user IDs */
-} eSmartDataUserId;   
+
+} eSmartDataUserId;
 
 /**
  * @brief

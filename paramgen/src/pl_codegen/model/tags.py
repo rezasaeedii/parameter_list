@@ -46,6 +46,7 @@ class TagSpec:
     mandatory: bool                   #: must be present for every enabled parameter
     defines_column: Optional[str] = None   #: which *Defines* column lists the legal values
     description: str = ""
+    bits: int = 32
 
     @property
     def is_boolean(self) -> bool:
@@ -54,16 +55,16 @@ class TagSpec:
 
 #: All tags, in the order they appear inside ``sParameterDescriptor``.
 TAG_REGISTRY: Tuple[TagSpec, ...] = (
-    TagSpec("SystemName", "Tag System Name", "TagSystemName", TagKind.ENUM, True,
+    TagSpec("SystemName", "Tag System Name", "TagSystemName", TagKind.ENUM, True, bits=8,
             defines_column="SYSTEM NAMES",
             description="Owning sub-system of the parameter."),
     TagSpec("ResetProof", "Tag Reset Proof", "TagResetProof", TagKind.BOOLEAN, True,
             description="Parameter value survives a reset (it is stored)."),
-    TagSpec("Loggable", "Tag Loggable", "TagLoggable", TagKind.BOOLEAN, True,
+    TagSpec("Loggable", "Tag Loggable", "TagLoggable", TagKind.BOOLEAN, True, bits=8,
             description="Parameter value is written to the log."),
-    TagSpec("LogEncryption", "Tag Log Encryption", "TagLogEncryption", TagKind.BOOLEAN, True,
+    TagSpec("LogEncryption", "Tag Log Encryption", "TagLogEncryption", TagKind.BOOLEAN, True, bits=8,
             description="Parameter value is encrypted where it is stored."),
-    TagSpec("ParamMode", "Tag ParamMode", "TagParamMode", TagKind.ENUM, True,
+    TagSpec("ParamMode", "Tag ParamMode", "TagParamMode", TagKind.ENUM, True, bits=8,
             defines_column="PARAM MODES",
             description="Access mode of the parameter."),
     TagSpec("Tag1", "Tag1", "Tag1", TagKind.FREE, False,

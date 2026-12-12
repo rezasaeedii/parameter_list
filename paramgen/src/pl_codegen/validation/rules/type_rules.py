@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-from ...errors import DiagnosticCollector
-from ...model.defines import COLUMN_TYPES, type_enum_member
+from ...config import FORMAT_SMART_DATA
+from ...errors import DiagnosticCollector, SourceLocation
+from ...naming import is_valid_c_identifier
+from ...model.defines import BUILTIN_TYPES, COLUMN_TYPES
 from ...model.parameter_list import ParameterList
 from ...model.types import resolve_value_type, supported_type_names
 from .rule_base import ValidationRule, declared_values, enabled_leaves
-
-#: Parameter types declared by ``parameter_descriptor.h``.  The diagnostic
-#: codes keep their GRP prefix on purpose: a code is a stable identifier, and
-#: the TYPE prefix already belongs to the rules about the *value* type.  A type listed in the
-#: 'TYPES' drop-down list but not here would not compile.
-KNOWN_TYPES = ("MONITORING", "SETTING", "COMMAND")
 
 MAX_ARRAY_SIZE = 65535
 
@@ -63,32 +59,43 @@ class DeclaredTypeRule(ValidationRule):
 
 
 class ParameterTypeRule(ValidationRule):
-    """The type must be one of the enumerators of ``eParameterType``."""
+    """Validate the choices used to generate type constants and counts."""
 
     rule_id = "PARAMETER_TYPE"
-    description = "The parameter type must exist in parameter_descriptor.h."
+    description = "The parameter type must be supported by the output format."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         declared = model.defines.get(COLUMN_TYPES)
+        smart = self.config.output.format == FORMAT_SMART_DATA
+        allowed = model.defines.smart_types if smart else BUILTIN_TYPES
+        if smart:
+            seen = set()
+            location = SourceLocation(file=", ".join(model.source_files) or None)
+            for name in allowed:
+                if not is_valid_c_identifier(name) or name in seen or name == "MAX_VALUE":
+                    diagnostics.error("GRP004", f"Invalid, reserved or duplicate type '{name}'.",
+                                      location, hint="Use unique identifiers in Parameter types.")
+                seen.add(name)
+            if len(model.defines.custom_types) > 65536 - len(BUILTIN_TYPES):
+                diagnostics.error("GRP004", "Too many custom parameter types.", location)
         for parameter in declared_values(model):
             if not parameter.param_type:
                 diagnostics.error(
                     "GRP001",
                     "No type is set (and no structure above it sets one).",
                     parameter.source,
-                    hint=f"Set 'Type' to one of {', '.join(KNOWN_TYPES)}. A field "
+                    hint=f"Set 'Type' to one of {', '.join(allowed)}. A field "
                          f"inherits the type of its structure, so setting it on the "
                          f"structure covers every field inside.")
                 continue
             param_type = parameter.param_type.strip().upper()
-            if param_type not in KNOWN_TYPES:
+            if param_type not in allowed:
                 diagnostics.error(
                     "GRP002",
-                    f"Type '{parameter.param_type}' has no matching enumerator "
-                    f"({type_enum_member(param_type)}) in parameter_descriptor.h.",
+                    f"Type '{parameter.param_type}' is not a supported parameter type.",
                     parameter.source,
-                    hint=f"Known types: {', '.join(KNOWN_TYPES)}.")
-            elif declared and parameter.param_type not in declared:
+                    hint=f"Known types: {', '.join(allowed)}.")
+            elif not smart and declared and parameter.param_type not in declared:
                 diagnostics.warning(
                     "GRP003",
                     f"Type '{parameter.param_type}' is not in the 'TYPE' list.",

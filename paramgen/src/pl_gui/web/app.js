@@ -2307,7 +2307,7 @@ ${item.path}
     const defines = this.state.defines;
     const keys = ["paramTypes", "systemNames", "paramModes", "valueTypes"];
     const labels = {
-      paramTypes: "Parameter types (MONITORING, SETTING, COMMAND)",
+      paramTypes: "Parameter types (one identifier per line)",
       systemNames: "System names (NAME = number)",
       paramModes: "Parameter modes (NAME = number)",
       valueTypes: "Value types (float32_t, uint16_t, ...)",
@@ -2320,7 +2320,7 @@ ${item.path}
 
     let body = `<p class="modal-note">One value per line. A system name and a
        parameter mode is a #define in the generated code, with the number after
-       its <b>=</b> - any number, decimal or 0x hex; a line without one takes the
+       its <b>=</b> (0–255 for Smart Data, decimal or 0x hex). A line without one takes the
        number after the line above it.</p>
        <button type="button" class="inline-btn" id="btn-restore-lists">
          Restore the company defaults</button>`;
@@ -2676,6 +2676,12 @@ const SETTINGS_PAGES = [
   { id: "code", title: "Generated code", hint: "What the code looks like",
     intro: "What goes into the generated files, and the names they use.",
     fields: [
+      { key: "codegen.emit_name", label: "Parameter names", kind: "bool",
+        help: "Smart Data. Off sets pName to NULL and disables lookup by name. Index lookup still works." },
+      { key: "codegen.emit_user_name", label: "User names", kind: "bool",
+        help: "Smart Data. Off sets pUserName to NULL for every parameter." },
+      { key: "codegen.emit_non_loggable_user_name", label: "Include non-loggable user names", kind: "bool",
+        help: "When User names is on, also keep labels for values that are not logged." },
       { key: "codegen.emit_description", label: "Descriptions", kind: "bool",
         help: "Each parameter's description in the code." },
       { key: "codegen.emit_unit", label: "Units", kind: "bool",
@@ -2693,7 +2699,7 @@ const SETTINGS_PAGES = [
       { key: "codegen.descriptor_symbol", label: "Table", kind: "identifier" },
       { key: "codegen.quantity_define", label: "Count macro", kind: "identifier" },
       { key: "codegen.index_define_prefix", label: "Index macro prefix", kind: "prefix" },
-      { key: "codegen.offset_define_prefix", label: "Offset macro prefix", kind: "prefix" },
+      { key: "codegen.offset_define_prefix", label: "Tag size and count prefix", kind: "prefix" },
       { key: "codegen.smart_data_prefix", label: "Smart data prefix", kind: "prefix" },
       { key: "codegen.struct_type_prefix", label: "Struct type prefix", kind: "prefix" },
     ] },

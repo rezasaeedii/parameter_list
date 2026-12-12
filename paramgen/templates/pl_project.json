@@ -19,6 +19,9 @@
     "indent": "    "
   },
   "codegen": {
+    "emit_name": true,
+    "emit_user_name": true,
+    "emit_non_loggable_user_name": false,
     "emit_description": true,
     "emit_unit": true,
     "emit_generation_info": true,

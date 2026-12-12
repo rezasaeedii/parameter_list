@@ -79,6 +79,38 @@ PARAMETER_LIST_WEAK void fParameterDescriptor_ParameterWriteCompletedCallback(vo
 }
 
 /**
+ * @brief Receives an accepted write from a typed fParameterList_*_Write() if the parameter has reset proof tag.
+ *
+ * @note Don't put your code in the function's body. Copy this function without PARAMETER_LIST_WEAK specifier and implement your own
+ * logic in the application.
+ *
+ * @param sender
+ * @param pEv
+ * @return PARAMETER_LIST_WEAK
+ */
+PARAMETER_LIST_WEAK void fParameterDescriptor_ParameterResetProofWriteCompletedCallback(void* sender, void *pEvArgs) {
+
+    PARAMETER_LIST_UNUSED_(sender);
+    PARAMETER_LIST_UNUSED_(pEvArgs);
+}
+
+/**
+ * @brief Receives an accepted write from a typed fParameterList_*_Write() if the parameter is of SETTING type.
+ *
+ * @note Don't put your code in the function's body. Copy this function without PARAMETER_LIST_WEAK specifier and implement your own
+ * logic in the application.
+ *
+ * @param sender
+ * @param pEv
+ * @return PARAMETER_LIST_WEAK
+ */
+PARAMETER_LIST_WEAK void fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback(void* sender, void *pEvArgs) {
+
+    PARAMETER_LIST_UNUSED_(sender);
+    PARAMETER_LIST_UNUSED_(pEvArgs);
+}
+
+/**
  * @brief Returns the descriptor of the parameter at an index of the parameter
  *        list; NULL when the index is out of range.
  *
@@ -106,6 +138,7 @@ eParameterDescriptorStatus fParameterList_B8_Reset(uint16_t index) {
     if (fSmartData_B8_Reset((sSmartDataB8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -347,7 +380,6 @@ eParameterDescriptorStatus fParameterList_B8_ReadIfIsNewForIdAndGetTimestamp(uin
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -368,6 +400,14 @@ eParameterDescriptorStatus fParameterList_B8_Write(uint16_t index, bool_t value)
 
     if(fSmartData_B8_Write((sSmartDataB8*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -391,6 +431,14 @@ eParameterDescriptorStatus fParameterList_B8_WriteWithTimestampUs(uint16_t index
 
     if(fSmartData_B8_WriteWithTimestampUs((sSmartDataB8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -418,6 +466,14 @@ eParameterDescriptorStatus fParameterList_B8_WriteIfChanged(uint16_t index, bool
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -440,6 +496,14 @@ eParameterDescriptorStatus fParameterList_B8_WriteIfChangedWithTimestampUs(uint1
 
     if(fSmartData_B8_WriteIfChangedWithTimestampUs((sSmartDataB8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -468,6 +532,14 @@ eParameterDescriptorStatus fParameterList_B8_WriteAndNotify(uint16_t index, bool
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -493,6 +565,7 @@ eParameterDescriptorStatus fParameterList_B8_HasBeenWrittenSoFar(uint16_t index,
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_B8_HasBeenWrittenSoFar((sSmartDataB8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -534,6 +607,7 @@ eParameterDescriptorStatus fParameterList_U8_Reset(uint16_t index) {
     if (fSmartData_U8_Reset((sSmartDataU8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -798,6 +872,14 @@ eParameterDescriptorStatus fParameterList_U8_Write(uint16_t index, uint8_t value
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -819,6 +901,14 @@ eParameterDescriptorStatus fParameterList_U8_WriteWithTimestampUs(uint16_t index
 
     if(fSmartData_U8_WriteWithTimestampUs((sSmartDataU8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -845,6 +935,14 @@ eParameterDescriptorStatus fParameterList_U8_WriteIfChanged(uint16_t index, uint
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -867,6 +965,14 @@ eParameterDescriptorStatus fParameterList_U8_WriteIfChangedWithTimestampUs(uint1
 
     if(fSmartData_U8_WriteIfChangedWithTimestampUs((sSmartDataU8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -895,6 +1001,14 @@ eParameterDescriptorStatus fParameterList_U8_WriteAndNotify(uint16_t index, uint
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -920,6 +1034,7 @@ eParameterDescriptorStatus fParameterList_U8_HasBeenWrittenSoFar(uint16_t index,
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_U8_HasBeenWrittenSoFar((sSmartDataU8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -961,6 +1076,7 @@ eParameterDescriptorStatus fParameterList_I8_Reset(uint16_t index) {
     if (fSmartData_I8_Reset((sSmartDataI8 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -1202,7 +1318,6 @@ eParameterDescriptorStatus fParameterList_I8_ReadIfIsNewForIdAndGetTimestamp(uin
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -1223,6 +1338,14 @@ eParameterDescriptorStatus fParameterList_I8_Write(uint16_t index, int8_t value)
 
     if(fSmartData_I8_Write((sSmartDataI8*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1246,6 +1369,14 @@ eParameterDescriptorStatus fParameterList_I8_WriteWithTimestampUs(uint16_t index
 
     if(fSmartData_I8_WriteWithTimestampUs((sSmartDataI8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1272,6 +1403,14 @@ eParameterDescriptorStatus fParameterList_I8_WriteIfChanged(uint16_t index, int8
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -1294,6 +1433,14 @@ eParameterDescriptorStatus fParameterList_I8_WriteIfChangedWithTimestampUs(uint1
 
     if(fSmartData_I8_WriteIfChangedWithTimestampUs((sSmartDataI8*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1322,6 +1469,14 @@ eParameterDescriptorStatus fParameterList_I8_WriteAndNotify(uint16_t index, int8
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1347,6 +1502,7 @@ eParameterDescriptorStatus fParameterList_I8_HasBeenWrittenSoFar(uint16_t index,
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_I8_HasBeenWrittenSoFar((sSmartDataI8*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1388,6 +1544,7 @@ eParameterDescriptorStatus fParameterList_U16_Reset(uint16_t index) {
     if (fSmartData_U16_Reset((sSmartDataU16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -1629,7 +1786,6 @@ eParameterDescriptorStatus fParameterList_U16_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -1650,6 +1806,14 @@ eParameterDescriptorStatus fParameterList_U16_Write(uint16_t index, uint16_t val
 
     if(fSmartData_U16_Write((sSmartDataU16*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1673,6 +1837,14 @@ eParameterDescriptorStatus fParameterList_U16_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_U16_WriteWithTimestampUs((sSmartDataU16*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1699,6 +1871,14 @@ eParameterDescriptorStatus fParameterList_U16_WriteIfChanged(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -1721,6 +1901,14 @@ eParameterDescriptorStatus fParameterList_U16_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_U16_WriteIfChangedWithTimestampUs((sSmartDataU16*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1749,6 +1937,14 @@ eParameterDescriptorStatus fParameterList_U16_WriteAndNotify(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1774,6 +1970,7 @@ eParameterDescriptorStatus fParameterList_U16_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_U16_HasBeenWrittenSoFar((sSmartDataU16*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -1815,6 +2012,7 @@ eParameterDescriptorStatus fParameterList_I16_Reset(uint16_t index) {
     if (fSmartData_I16_Reset((sSmartDataI16 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -2056,7 +2254,6 @@ eParameterDescriptorStatus fParameterList_I16_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -2077,6 +2274,14 @@ eParameterDescriptorStatus fParameterList_I16_Write(uint16_t index, int16_t valu
 
     if(fSmartData_I16_Write((sSmartDataI16*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2100,6 +2305,14 @@ eParameterDescriptorStatus fParameterList_I16_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_I16_WriteWithTimestampUs((sSmartDataI16*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2126,6 +2339,14 @@ eParameterDescriptorStatus fParameterList_I16_WriteIfChanged(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -2148,6 +2369,14 @@ eParameterDescriptorStatus fParameterList_I16_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_I16_WriteIfChangedWithTimestampUs((sSmartDataI16*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2176,6 +2405,14 @@ eParameterDescriptorStatus fParameterList_I16_WriteAndNotify(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2201,6 +2438,7 @@ eParameterDescriptorStatus fParameterList_I16_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_I16_HasBeenWrittenSoFar((sSmartDataI16*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2242,6 +2480,7 @@ eParameterDescriptorStatus fParameterList_U32_Reset(uint16_t index) {
     if (fSmartData_U32_Reset((sSmartDataU32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -2483,7 +2722,6 @@ eParameterDescriptorStatus fParameterList_U32_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -2504,6 +2742,14 @@ eParameterDescriptorStatus fParameterList_U32_Write(uint16_t index, uint32_t val
 
     if(fSmartData_U32_Write((sSmartDataU32*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2527,6 +2773,14 @@ eParameterDescriptorStatus fParameterList_U32_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_U32_WriteWithTimestampUs((sSmartDataU32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2553,6 +2807,14 @@ eParameterDescriptorStatus fParameterList_U32_WriteIfChanged(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -2575,6 +2837,14 @@ eParameterDescriptorStatus fParameterList_U32_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_U32_WriteIfChangedWithTimestampUs((sSmartDataU32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2603,6 +2873,14 @@ eParameterDescriptorStatus fParameterList_U32_WriteAndNotify(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2628,6 +2906,7 @@ eParameterDescriptorStatus fParameterList_U32_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_U32_HasBeenWrittenSoFar((sSmartDataU32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2669,6 +2948,7 @@ eParameterDescriptorStatus fParameterList_I32_Reset(uint16_t index) {
     if (fSmartData_I32_Reset((sSmartDataI32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -2910,7 +3190,6 @@ eParameterDescriptorStatus fParameterList_I32_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -2931,6 +3210,14 @@ eParameterDescriptorStatus fParameterList_I32_Write(uint16_t index, int32_t valu
 
     if(fSmartData_I32_Write((sSmartDataI32*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2954,6 +3241,14 @@ eParameterDescriptorStatus fParameterList_I32_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_I32_WriteWithTimestampUs((sSmartDataI32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -2980,6 +3275,14 @@ eParameterDescriptorStatus fParameterList_I32_WriteIfChanged(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -3002,6 +3305,14 @@ eParameterDescriptorStatus fParameterList_I32_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_I32_WriteIfChangedWithTimestampUs((sSmartDataI32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3030,6 +3341,14 @@ eParameterDescriptorStatus fParameterList_I32_WriteAndNotify(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3055,6 +3374,7 @@ eParameterDescriptorStatus fParameterList_I32_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_I32_HasBeenWrittenSoFar((sSmartDataI32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3096,6 +3416,7 @@ eParameterDescriptorStatus fParameterList_U64_Reset(uint16_t index) {
     if (fSmartData_U64_Reset((sSmartDataU64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -3337,7 +3658,6 @@ eParameterDescriptorStatus fParameterList_U64_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -3358,6 +3678,14 @@ eParameterDescriptorStatus fParameterList_U64_Write(uint16_t index, uint64_t val
 
     if(fSmartData_U64_Write((sSmartDataU64*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3381,6 +3709,14 @@ eParameterDescriptorStatus fParameterList_U64_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_U64_WriteWithTimestampUs((sSmartDataU64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3407,6 +3743,14 @@ eParameterDescriptorStatus fParameterList_U64_WriteIfChanged(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -3429,6 +3773,14 @@ eParameterDescriptorStatus fParameterList_U64_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_U64_WriteIfChangedWithTimestampUs((sSmartDataU64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3457,6 +3809,14 @@ eParameterDescriptorStatus fParameterList_U64_WriteAndNotify(uint16_t index, uin
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3482,6 +3842,7 @@ eParameterDescriptorStatus fParameterList_U64_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_U64_HasBeenWrittenSoFar((sSmartDataU64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3523,6 +3884,7 @@ eParameterDescriptorStatus fParameterList_I64_Reset(uint16_t index) {
     if (fSmartData_I64_Reset((sSmartDataI64 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -3764,7 +4126,6 @@ eParameterDescriptorStatus fParameterList_I64_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -3785,6 +4146,14 @@ eParameterDescriptorStatus fParameterList_I64_Write(uint16_t index, int64_t valu
 
     if(fSmartData_I64_Write((sSmartDataI64*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3808,6 +4177,14 @@ eParameterDescriptorStatus fParameterList_I64_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_I64_WriteWithTimestampUs((sSmartDataI64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3834,6 +4211,14 @@ eParameterDescriptorStatus fParameterList_I64_WriteIfChanged(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -3856,6 +4241,14 @@ eParameterDescriptorStatus fParameterList_I64_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_I64_WriteIfChangedWithTimestampUs((sSmartDataI64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3884,6 +4277,14 @@ eParameterDescriptorStatus fParameterList_I64_WriteAndNotify(uint16_t index, int
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3909,6 +4310,7 @@ eParameterDescriptorStatus fParameterList_I64_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_I64_HasBeenWrittenSoFar((sSmartDataI64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -3950,6 +4352,7 @@ eParameterDescriptorStatus fParameterList_F32_Reset(uint16_t index) {
     if (fSmartData_F32_Reset((sSmartDataF32 *)pDesc->pSmartData) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -4191,7 +4594,6 @@ eParameterDescriptorStatus fParameterList_F32_ReadIfIsNewForIdAndGetTimestamp(ui
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
-
 }
 
 
@@ -4212,6 +4614,14 @@ eParameterDescriptorStatus fParameterList_F32_Write(uint16_t index, float32_t va
 
     if(fSmartData_F32_Write((sSmartDataF32*)(pDesc->pSmartData), &value) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4235,6 +4645,14 @@ eParameterDescriptorStatus fParameterList_F32_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_F32_WriteWithTimestampUs((sSmartDataF32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4261,6 +4679,14 @@ eParameterDescriptorStatus fParameterList_F32_WriteIfChanged(uint16_t index, flo
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -4283,6 +4709,14 @@ eParameterDescriptorStatus fParameterList_F32_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_F32_WriteIfChangedWithTimestampUs((sSmartDataF32*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4311,6 +4745,14 @@ eParameterDescriptorStatus fParameterList_F32_WriteAndNotify(uint16_t index, flo
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4336,6 +4778,7 @@ eParameterDescriptorStatus fParameterList_F32_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_F32_HasBeenWrittenSoFar((sSmartDataF32*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4379,7 +4822,7 @@ eParameterDescriptorStatus fParameterList_F32_GetTimestamp(uint16_t index, uint6
 *         a float64_t.
 */
 eParameterDescriptorStatus fParameterList_F64_Reset(uint16_t index) {
-    
+
     sParameterDescriptor *pDesc = NULL;
     GET_BY_INDEX_(index, eSMART_DATA_TYPE_F64, pDesc);
 
@@ -4651,6 +5094,14 @@ eParameterDescriptorStatus fParameterList_F64_Write(uint16_t index, float64_t va
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -4672,6 +5123,14 @@ eParameterDescriptorStatus fParameterList_F64_WriteWithTimestampUs(uint16_t inde
 
     if(fSmartData_F64_WriteWithTimestampUs((sSmartDataF64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4698,6 +5157,14 @@ eParameterDescriptorStatus fParameterList_F64_WriteIfChanged(uint16_t index, flo
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     return ePARAMETER_DESCRIPTOR_OK;
 }
 
@@ -4720,6 +5187,14 @@ eParameterDescriptorStatus fParameterList_F64_WriteIfChangedWithTimestampUs(uint
 
     if(fSmartData_F64_WriteIfChangedWithTimestampUs((sSmartDataF64*)(pDesc->pSmartData), &value, timestampUs) != eSMART_DATA_OK) {
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
+    }
+
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
     }
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4748,6 +5223,14 @@ eParameterDescriptorStatus fParameterList_F64_WriteAndNotify(uint16_t index, flo
         return ePARAMETER_DESCRIPTOR_ERROR_WRITE;
     }
 
+    if(pDesc->TagResetProof != 0) {
+        fParameterDescriptor_ParameterResetProofWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
+    if(pDesc->Type == ePARAMETER_TYPE_SETTING) {
+        fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback((void*)pDesc, NULL);
+    }
+
     fParameterDescriptor_ParameterWriteCompletedCallback((void*)pDesc, NULL);
 
     return ePARAMETER_DESCRIPTOR_OK;
@@ -4773,6 +5256,7 @@ eParameterDescriptorStatus fParameterList_F64_HasBeenWrittenSoFar(uint16_t index
     if (pOutHasBeenWritten == NULL) {
         return ePARAMETER_DESCRIPTOR_ERROR_READ;
     }
+
     *pOutHasBeenWritten = fSmartData_F64_HasBeenWrittenSoFar((sSmartDataF64*)(pDesc->pSmartData));
 
     return ePARAMETER_DESCRIPTOR_OK;

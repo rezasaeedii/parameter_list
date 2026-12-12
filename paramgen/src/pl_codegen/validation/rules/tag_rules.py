@@ -18,9 +18,6 @@ from ...model.tags import LOGGABLE_TAG, TAG_REGISTRY, TAGS_BY_ID, TagKind
 from ...naming import is_valid_c_identifier, strip_array_indices
 from .rule_base import ValidationRule, declared_values
 
-#: Maximum value that fits into a ``TagXxx`` field of ``sParameterDescriptor``
-#: (a uint32_t).
-TAG_VALUE_MAX = 0xFFFFFFFF
 
 def _how_to_fill(missing, model: ParameterList) -> str:
     """What to write into the empty mandatory tags of one parameter.
@@ -53,7 +50,7 @@ def _listed(labels) -> str:
 
 
 #: Maximum value that fits into ``sParameterDescriptor.LogId`` (uint16_t).
-#: The log id is not a tag and its field is half as wide, so it has a limit of
+#: The log id is not a tag and has a limit of
 #: its own.  Every element of an array gets its own id, so a block that starts
 #: near the top can still run past it.
 LOG_ID_MAX = 0xFFFF
@@ -138,25 +135,26 @@ class TagEnumValueRule(ValidationRule):
 
 
 class TagValueRangeRule(ValidationRule):
-    """Numeric tag values must fit into ``uint32_t``."""
+    """Numeric tag values must fit their descriptor fields."""
 
     rule_id = "TAG_RANGE"
-    description = "Numeric tag values must fit into the uint32_t descriptor field."
+    description = "Numeric tag values must fit into their descriptor fields."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         for parameter in declared_values(model):
             for tag_id, value in parameter.tags.items():
                 if not isinstance(value, int) or isinstance(value, bool):
                     continue
-                if value < 0 or value > TAG_VALUE_MAX:
-                    spec = TAGS_BY_ID.get(tag_id)
+                spec = TAGS_BY_ID.get(tag_id)
+                bits = spec.bits if spec and self.config.output.format != FORMAT_PARAM_TABLE else 32
+                maximum = (1 << bits) - 1
+                if value < 0 or value > maximum:
                     shown = spec.label if spec else tag_id
                     diagnostics.error(
                         "TAG004",
                         f"Tag '{tag_id}' ('{shown}') value {value} does not fit into "
-                        f"uint32_t (0 .. {TAG_VALUE_MAX}).", parameter.source,
-                        hint=f"Every tag is one uint32_t in the descriptor; write a "
-                             f"value between 0 and {TAG_VALUE_MAX}.")
+                        f"uint{bits}_t (0 .. {maximum}).", parameter.source,
+                        hint=f"Write a value between 0 and {maximum}.")
 
 
 class FreeTagSyntaxRule(ValidationRule):
@@ -198,7 +196,7 @@ class UserNameRule(ValidationRule):
     description = "A loggable parameter must have a 'User Name': the log names it by that."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
-        if self.config.output.format == FORMAT_PARAM_TABLE:
+        if self.config.output.format == FORMAT_PARAM_TABLE or not self.config.codegen.emit_user_name:
             return
         # Judged per VALUE, because a value's name is its own: an element of
         # an array or a field of a structure may carry one of its own, and

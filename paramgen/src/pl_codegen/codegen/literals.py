@@ -219,15 +219,15 @@ def limit_headers(parameters) -> list:
     return headers
 
 
-def tag_value_literal(value: object) -> str:
-    """Render a tag value for the ``uint32_t Value`` field of the descriptor."""
+def tag_value_literal(value: object, bits: int = 32) -> str:
+    """Render a tag value using its descriptor field width."""
     if value is None:
         return "0U"
     if isinstance(value, bool):
-        return f"(uint32_t){bool_literal(value)}"
+        return f"(uint{bits}_t){bool_literal(value)}"
     if isinstance(value, int):
         return unsigned_literal(value)
     text = str(value).strip()
     if not text:
         return "0U"
-    return f"(uint32_t){text}"
+    return f"(uint{bits}_t){text}"

@@ -24,6 +24,10 @@ def main() -> int:
         work = Path(temp)
         (work / "chrono.h").write_text(
             "#include <stdint.h>\nuint64_t fChrono_GetContinuousTickUs(void);\n", encoding="utf-8")
+        (work / "smart_data_config.h").write_text(
+            "void test_enter(void);\nvoid test_exit(void);\n"
+            "#define SMART_DATA_CRITICAL_SECTION_ENTER_() test_enter()\n"
+            "#define SMART_DATA_CRITICAL_SECTION_EXIT_() test_exit()\n", encoding="utf-8")
         cc = [C_COMPILER, "-std=c99", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
               f"-I{work}", f"-I{SMART_DATA_DIR}", f"-I{PARAMETER_DESCRIPTOR_DIR}"]
         objects = []
@@ -41,6 +45,7 @@ def main() -> int:
         fallback.write_text(
             '#include "parameter_descriptor.h"\n'
             'uint64_t fChrono_GetContinuousTickUs(void) { return 0; }\n'
+            'void test_enter(void) {}\nvoid test_exit(void) {}\n'
             'int main(void) {\n'
             '    fParameterDescriptor_ParameterWriteCompletedCallback(NULL, NULL);\n'
             '    return fParameterList_GetByIndex(0) != NULL\n'

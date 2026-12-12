@@ -116,6 +116,14 @@ def offset_total_macro(tag_id: str, prefix: str = "") -> str:
     return f"{prefix}TAG_{to_macro_case(tag_id)}_SIZE"
 
 
+def tag_quantity_macro(tag_id: str, prefix: str) -> str:
+    return f"{prefix}TAG_{to_macro_case(tag_id)}_QTY"
+
+
+def type_quantity_macro(param_type: str, prefix: str) -> str:
+    return f"{prefix}TYPE_{param_type.upper()}_QTY"
+
+
 def tag_size_function(tag_id: str, prefix: str = "fParameterList_Get") -> str:
     """Name of the generated getter for a tag's total size.
 
