@@ -33,7 +33,7 @@
       <Limits default="0" minimum="-20" maximum="20" resolution="1" />
       <Tags>
         <Tag id="SystemName" kind="enum" value="SYS_AC_AUTOPILOT" />
-        <Tag id="ResetProof" kind="boolean" value="false" />
+        <Tag id="ResetProof" kind="boolean" value="true" />
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
@@ -105,7 +105,7 @@
       <Limits default="35.6892" minimum="-90.0" maximum="90.0" resolution="1e-07" />
       <Tags>
         <Tag id="SystemName" kind="enum" value="SYS_NAV" />
-        <Tag id="ResetProof" kind="boolean" value="false" />
+        <Tag id="ResetProof" kind="boolean" value="true" />
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
@@ -117,7 +117,7 @@
       <Limits />
       <Tags>
         <Tag id="SystemName" kind="enum" value="SYS_UNKNOWN" />
-        <Tag id="ResetProof" kind="boolean" value="false" />
+        <Tag id="ResetProof" kind="boolean" value="true" />
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />

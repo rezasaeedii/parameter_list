@@ -5,7 +5,7 @@
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
   * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-12 22:30:48 +0330
+  * Generated at   : 2026-12-13 09:23:03 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -61,6 +61,7 @@ const sParameterDescriptor * fParameterList_GetByName(const char *pName);
 
 /* Total number of bytes reserved by each tag (each parameter's offset inside it: cg_parameter_list_table.h). */
 uint32_t fParameterList_GetSystemNameSize(void);
+uint32_t fParameterList_GetResetProofSize(void);
 uint32_t fParameterList_GetLoggableSize(void);
 uint32_t fParameterList_GetParamModeSize(void);
 
