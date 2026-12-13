@@ -191,7 +191,7 @@ typedef struct {
 
     uint8_t TagSystemName;
 
-    uint32_t TagResetProof;
+    uint32_t TagResetProof;                     /*!< 0 if disabled, otherwise the one-based storage ID in descriptor order. */
 
     uint8_t TagLoggable;
 

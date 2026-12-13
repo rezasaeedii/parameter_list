@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from typing import List
 from unittest.mock import patch
@@ -282,7 +283,35 @@ def input_variants() -> List[dict]:
     variants.append(
         {"label": "a structure array and no other array",
          "fixture": _STRUCT_ONLY_XML,
-         "with_example": False})
+         "with_example": False,
+         "extra_checks": """
+    if (PARAMETER_LIST_TAG_RESET_PROOF_QTY != 0U) return 1;
+    for (index = 0; index < PARAMETER_LIST_QTY; ++index) {
+        if (ParameterList[index].TagResetProof != 0U) return 1;
+    }
+"""})
+
+    # Two protected scalars separated by two unprotected motor values.
+    mixed = ElementTree.fromstring(_STRUCT_ONLY_XML)
+    rows = mixed.find("Parameters")
+    rows[0].find("Tags/Tag[@id='ResetProof']").set("value", "true")
+    last = deepcopy(rows[0])
+    last.attrib.update(name="Elevation", gsName="Elevation", logId="720")
+    rows.append(last)
+    variants.append(
+        {"label": "reset-proof IDs across gaps and shared sublists",
+         "fixture": ElementTree.tostring(mixed, encoding="unicode"),
+         "sublists": ("fixture", "shared"),
+         "with_example": False,
+         "extra_checks": """
+    if (PARAMETER_LIST_QTY != 4U || PARAMETER_LIST_TAG_RESET_PROOF_QTY != 2U
+        || ParameterList[0].TagResetProof != 1U || ParameterList[1].TagResetProof != 0U
+        || ParameterList[2].TagResetProof != 0U || ParameterList[3].TagResetProof != 2U
+        || fParameterList_GetResetProofSize() != 2U * sizeof(float32_t)) {
+        puts("wrong reset-proof IDs, count or byte size");
+        return 1;
+    }
+"""})
 
     # Compile with a different type list, zero-valued enum names, free tags
     # and no stored names. Motor expands to two descriptors.
@@ -715,6 +744,10 @@ _NUMERIC_NAME_CHECKS = """
         return 1;
     }
     for (index = 0; index < PARAMETER_LIST_QTY; ++index) {
+        if (ParameterList[index].TagResetProof != index + 1U) {
+            puts("reset-proof IDs must follow the flattened descriptor order");
+            return 1;
+        }
         if (ParameterList[index].TagParamMode != (uint8_t)PARAM_MODE_USER) {
             puts("a nested array element lost the access mode of its owner");
             return 1;
