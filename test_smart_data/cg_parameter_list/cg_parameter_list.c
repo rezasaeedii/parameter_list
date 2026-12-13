@@ -5,7 +5,7 @@
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
   * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:16:27 +0330
+  * Generated at   : 2026-12-13 09:23:03 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -87,7 +87,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_SETTING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_AC_AUTOPILOT,
-        .TagResetProof = 0U,
+        .TagResetProof = 1U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -258,7 +258,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_SETTING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_NAV,
-        .TagResetProof = 0U,
+        .TagResetProof = 2U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -277,7 +277,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_MONITORING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_UNKNOWN,
-        .TagResetProof = 0U,
+        .TagResetProof = 3U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -296,7 +296,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_MONITORING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_UNKNOWN,
-        .TagResetProof = 0U,
+        .TagResetProof = 4U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -315,7 +315,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_MONITORING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_UNKNOWN,
-        .TagResetProof = 0U,
+        .TagResetProof = 5U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -334,7 +334,7 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .Type = ePARAMETER_TYPE_MONITORING,
         .LogId = 0U,
         .TagSystemName = (uint8_t)SYS_UNKNOWN,
-        .TagResetProof = 0U,
+        .TagResetProof = 6U,
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
@@ -561,6 +561,18 @@ const sParameterDescriptor * fParameterList_GetByName(const char *pName) {
 uint32_t fParameterList_GetSystemNameSize(void) {
 
     return (uint32_t)PARAMETER_LIST_TAG_SYSTEM_NAME_SIZE;
+
+}
+
+/**
+ * @brief Total number of bytes reserved by the 'ResetProof' tag.
+ *
+ * @note  This is the sum over every parameter that carries the tag, each one taking sizeof(value) x array size bytes.
+ * @return uint32_t Always PARAMETER_LIST_TAG_RESET_PROOF_SIZE.
+ */
+uint32_t fParameterList_GetResetProofSize(void) {
+
+    return (uint32_t)PARAMETER_LIST_TAG_RESET_PROOF_SIZE;
 
 }
 

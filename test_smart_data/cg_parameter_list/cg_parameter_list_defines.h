@@ -5,7 +5,7 @@
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
   * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-12 22:30:48 +0330
+  * Generated at   : 2026-12-13 09:23:03 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -74,7 +74,7 @@ extern "C" {
 
 /* Number of enabled values with a nonzero tag */
 #define PARAMETER_LIST_TAG_SYSTEM_NAME_QTY     (12U)
-#define PARAMETER_LIST_TAG_RESET_PROOF_QTY     (0U)
+#define PARAMETER_LIST_TAG_RESET_PROOF_QTY     (6U)
 #define PARAMETER_LIST_TAG_LOGGABLE_QTY        (15U)
 #define PARAMETER_LIST_TAG_LOG_ENCRYPTION_QTY  (0U)
 #define PARAMETER_LIST_TAG_PARAM_MODE_QTY      (0U)
@@ -85,6 +85,7 @@ extern "C" {
 
 /* Total size used by every tag */
 #define PARAMETER_LIST_TAG_SYSTEM_NAME_SIZE  (50U)  /*!< Bytes used by tag 'SystemName' (22 parameter(s)) */
+#define PARAMETER_LIST_TAG_RESET_PROOF_SIZE  (20U)  /*!< Bytes used by tag 'ResetProof' (6 parameter(s)) */
 #define PARAMETER_LIST_TAG_LOGGABLE_SIZE     (29U)  /*!< Bytes used by tag 'Loggable' (15 parameter(s)) */
 #define PARAMETER_LIST_TAG_PARAM_MODE_SIZE   (50U)  /*!< Bytes used by tag 'ParamMode' (22 parameter(s)) */
 
