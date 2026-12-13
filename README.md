@@ -64,6 +64,14 @@ Each type in the drop-down list has a count, including unused types.
 Monitoring, setting and command keep IDs 0, 1 and 2. Extra types receive IDs
 from 3 in drop-down order. Regenerate after editing the list.
 
+Reset proof stays on/off in the editor and XML. In the generated descriptor
+table, `TagResetProof` is zero when off. Protected values receive consecutive
+IDs from 1 through `PARAMETER_LIST_TAG_RESET_PROOF_QTY` in table order.
+For a C array of that length, check for a nonzero ID before indexing with
+`TagResetProof - 1U`. Skip the array when the count is zero. IDs are assigned
+again at generation time, so changing the order or flags can shift the IDs
+of existing values. The reset-proof byte size remains independent of the IDs.
+
 Tag counts use the numeric choices at generation time. Keep firmware overrides
 in the byte range and consistent with the zero/nonzero choices. For a free tag
 given as an application constant, include its definition before using the count.
