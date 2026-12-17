@@ -143,13 +143,6 @@ do {                                                                            
     }                                                                                                   \
 } while (0)
 
-/* The caller validates both pointers before any critical section. */
-#define COPY_READ_VALUE_(pSd_, pVal_)                                                                   \
-    do {                                                                                                \
-        *(pVal_) = (pSd_)->Value;                                                                       \
-        (pSd_)->_core.LastReadTimestampUs = (pSd_)->_core.TimestampUs;                                   \
-    } while (0)
-
 /**
  * @brief Reads the current value of the smart data.
  *
@@ -160,7 +153,8 @@ do {                                                                            
     do {                                                                                                \
         ASSERT_NOT_NULL_(pSd_);                                                                         \
         ASSERT_NOT_NULL_(pVal_);                                                                        \
-        COPY_READ_VALUE_(pSd_, pVal_);                                                                  \
+        *pVal_ = (pSd_)->Value;                                                                         \
+        (pSd_)->_core.LastReadTimestampUs = (pSd_)->_core.TimestampUs;                                  \
     } while(0)
 
 /**
@@ -172,11 +166,9 @@ do {                                                                            
  */
 #define READ_AND_GET_TIMESTAMP_US_(pSd_, pVal_, pTsUs_)                                                 \
     do {                                                                                                \
-        ASSERT_NOT_NULL_(pSd_);                                                                         \
-        ASSERT_NOT_NULL_(pVal_);                                                                        \
-        ASSERT_NOT_NULL_(pTsUs_);                                                                       \
         SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
-        COPY_READ_VALUE_(pSd_, pVal_);                                                                  \
+        ASSERT_NOT_NULL_(pTsUs_);                                                                       \
+        READ_(pSd_, pVal_);                                                                             \
         *(pTsUs_) = (pSd_)->_core.TimestampUs;                                                          \
         SMART_DATA_CRITICAL_SECTION_EXIT_();                                                            \
     } while(0)
@@ -334,9 +326,9 @@ do {                                                                            
  */
 #define WRITE_WITH_TIMESTAMP_US_(pSd_, pVal_, timestampUs_)                                             \
     do {                                                                                                \
+        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
         ASSERT_NOT_NULL_(pSd_);                                                                         \
         ASSERT_NOT_NULL_(pVal_);                                                                        \
-        SMART_DATA_CRITICAL_SECTION_ENTER_();                                                           \
         (pSd_)->Value = *(pVal_);                                                                       \
         (pSd_)->_core.TimestampUs = (timestampUs_);                                                     \
         (pSd_)->_core.ReadWriteStatus.HasBeenWrittenOnce = TRUE;                                        \
