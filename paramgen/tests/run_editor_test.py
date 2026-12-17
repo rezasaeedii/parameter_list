@@ -1305,8 +1305,9 @@ def test_a_typed_path_is_listed_at_once(work: Path) -> None:
         typed = project / "not" / "there" / "yet"
         answer = browse({"directory": str(typed)})
         check(answer["ok"], f"{name}: a path not there yet is not an error")
-        equal((Path(answer["directory"]).resolve(), answer["missing"]),
-              (project.resolve(), str(typed)), f"{name}: the nearest folder that is there")
+        # Windows can return the existing parent with different capitalization.
+        equal((Path(answer["directory"]).resolve(), Path(answer["missing"])),
+              (project.resolve(), typed), f"{name}: the nearest folder that is there")
 
         answer = browse({"directory": f'"{lists}"'})
         equal(Path(answer["directory"]).resolve(), lists.resolve(),

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from ...model.defines import type_enum_member
 from ...model.parameter import Parameter
-from ...model.tags import LOGGABLE_TAG, TAG_REGISTRY, TagKind
+from ...model.tags import LOGGABLE_TAG, RESET_PROOF_TAG, TAG_REGISTRY, TagKind
 from ..descriptor_layout import (FIELD_DESCRIPTION, FIELD_TYPE,
                                  FIELD_LOG_ID, FIELD_NAME, FIELD_SMART_DATA,
                                  FIELD_USER_NAME)
@@ -109,17 +109,23 @@ class ParameterListSource(FileBuilder):
         text += f"const sParameterDescriptor {self.descriptor_symbol}[{self.quantity}] = {{\n"
 
         last = len(self.parameters) - 1
+        reset_proof_count = 0
         for index, parameter in enumerate(self.parameters):
+            # Number only protected rows in the final, merged descriptor order.
+            reset_proof_id = 0
+            if parameter.has_active_tag(RESET_PROOF_TAG):
+                reset_proof_count += 1
+                reset_proof_id = reset_proof_count
             text += f"{self.tab}/* [{index}] {self.index_of(parameter)} */\n"
             text += f"{self.tab}{{\n"
-            for line in self._table_entry(parameter):
+            for line in self._table_entry(parameter, reset_proof_id):
                 text += f"{self.tab}{self.tab}{line}\n"
             text += f"{self.tab}}}" + (",\n\n" if index < last else "\n")
 
         text += "};\n"
         return text
 
-    def _table_entry(self, parameter: Parameter):
+    def _table_entry(self, parameter: Parameter, reset_proof_id: int):
         """The designated initialisers of one row, in declaration order.
 
         Declaration order matters: this form is valid in C99 *and* in C++20 only
@@ -152,7 +158,8 @@ class ParameterListSource(FileBuilder):
         ]
 
         for spec in TAG_REGISTRY:
-            value = parameter.effective_tag(spec.tag_id)
+            value = (reset_proof_id if spec.tag_id == RESET_PROOF_TAG
+                     else parameter.effective_tag(spec.tag_id))
             if spec.kind is TagKind.BOOLEAN and value is None:
                 value = False
             lines.append(f".{spec.descriptor_field} = {tag_value_literal(value, spec.bits)},")

@@ -133,13 +133,18 @@ static int test_smart_data(void) {
     CHECK(SD(ReadIfIsNewForIdAndGetTimestamp)(&data, &out, eSMART_DATA_USER_ID_1, NULL)
           == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(ReadIfIsNewForId)(&data, &out, eSMART_DATA_USER_ID_1) == eSMART_DATA_OK);
+    const unsigned before_invalid_calls = entries;
     CHECK(SD(Write)(NULL, &one) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(Write)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(WriteWithTimestampUs)(NULL, &one, 123) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(SD(WriteWithTimestampUs)(&data, NULL, 123) == eSMART_DATA_ERROR_NULL_POINTER);
+    CHECK(entries == before_invalid_calls && depth == 0);
     CHECK(SD(Read)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(ReadAndGetTimestampUs)(NULL, &out, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(ReadAndGetTimestampUs)(&data, NULL, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(ReadAndGetTimestampUs)(&data, &out, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(entries > 0 && depth == 0);
+    CHECK(entries == before_invalid_calls && depth == 0);
+    CHECK(entries > 0);
     return 0;
 }
 
