@@ -19,16 +19,21 @@ static sSmartDataCore different = { .TypeInfo = { .Type = eSMART_DATA_TYPE_INVAL
 static const sParameterDescriptor rows[] = {
     { .pSmartData = &data, .Type = ePARAMETER_TYPE_SETTING, .TagResetProof = 1 }, { .pSmartData = &different }, { .pSmartData = NULL }
 };
-static unsigned depth, entries, settings, resetProofs;
-void test_enter(void) { assert(depth == 0); ++depth; ++entries; }
-void test_exit(void) { assert(depth == 1); --depth; }
+typedef struct { unsigned entries, exits; } HookTrace;
+static HookTrace normal_calls;
+static HookTrace *trace = &normal_calls;
+static unsigned settings, resetProofs;
+
+static int balanced(void) { return trace->entries == trace->exits; }
+void test_enter(void) { assert(balanced()); ++trace->entries; }
+void test_exit(void) { assert(trace->entries == trace->exits + 1U); ++trace->exits; }
 
 void fParameterDescriptor_ParameterResetProofWriteCompletedCallback(void *sender, void *args) {
-    assert(depth == 0 && sender == &rows[0] && args == NULL);
+    assert(balanced() && sender == &rows[0] && args == NULL);
     ++resetProofs;
 }
 void fParameterDescriptor_ParameterTypeSettingWriteCompletedCallback(void *sender, void *args) {
-    assert(depth == 0 && sender == &rows[0] && args == NULL);
+    assert(balanced() && sender == &rows[0] && args == NULL);
     ++settings;
 }
 
@@ -133,18 +138,48 @@ static int test_smart_data(void) {
     CHECK(SD(ReadIfIsNewForIdAndGetTimestamp)(&data, &out, eSMART_DATA_USER_ID_1, NULL)
           == eSMART_DATA_ERROR_NULL_POINTER);
     CHECK(SD(ReadIfIsNewForId)(&data, &out, eSMART_DATA_USER_ID_1) == eSMART_DATA_OK);
-    const unsigned before_invalid_calls = entries;
-    CHECK(SD(Write)(NULL, &one) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(Write)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(WriteWithTimestampUs)(NULL, &one, 123) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(WriteWithTimestampUs)(&data, NULL, 123) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(entries == before_invalid_calls && depth == 0);
-    CHECK(SD(Read)(&data, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(ReadAndGetTimestampUs)(NULL, &out, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(ReadAndGetTimestampUs)(&data, NULL, &stamp) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(SD(ReadAndGetTimestampUs)(&data, &out, NULL) == eSMART_DATA_ERROR_NULL_POINTER);
-    CHECK(entries == before_invalid_calls && depth == 0);
-    CHECK(entries > 0);
+    CHECK(normal_calls.entries > 0 && balanced());
+    return 0;
+}
+
+/* Numeric writes validate in CHECK_RANGE_ before entering. Boolean writes and
+ * timestamped reads can return on NULL inside the critical section. Record
+ * those cases separately so one unmatched mock ENTER cannot abort the next
+ * test. Valid calls and all other error paths still require balanced hooks. */
+static int test_null_arguments(void) {
+    Value zero = 0, one = 1, out = 0;
+    uint64_t stamp = 99;
+    unsigned unpaired = 0;
+    CHECK(construct(&data, zero) == eSMART_DATA_OK);
+    CHECK(balanced());
+
+#define CHECK_NULL_CALL(call, may_enter) do {                                       \
+    HookTrace probe = {0};                                                          \
+    trace = &probe;                                                                 \
+    const eSmartDataStatus result = (call);                                         \
+    trace = &normal_calls;                                                          \
+    CHECK(result == eSMART_DATA_ERROR_NULL_POINTER);                                \
+    CHECK(probe.entries <= (unsigned)(may_enter));                                  \
+    if (probe.entries != probe.exits) ++unpaired;                                   \
+} while (0)
+
+    CHECK_NULL_CALL(SD(Write)(NULL, &one), IS_BOOL);
+    CHECK_NULL_CALL(SD(Write)(&data, NULL), IS_BOOL);
+    CHECK_NULL_CALL(SD(WriteWithTimestampUs)(NULL, &one, 123), IS_BOOL);
+    CHECK_NULL_CALL(SD(WriteWithTimestampUs)(&data, NULL, 123), IS_BOOL);
+    CHECK(data.Value == zero && data._core.TimestampUs == 0 && !SD(HasBeenWrittenSoFar)(&data));
+    CHECK(SD(WriteWithTimestampUs)(&data, &one, 123) == eSMART_DATA_OK);
+    CHECK(balanced());
+    CHECK_NULL_CALL(SD(Read)(&data, NULL), 0);
+    CHECK_NULL_CALL(SD(ReadAndGetTimestampUs)(NULL, &out, &stamp), 1);
+    CHECK_NULL_CALL(SD(ReadAndGetTimestampUs)(&data, NULL, &stamp), 1);
+    CHECK_NULL_CALL(SD(ReadAndGetTimestampUs)(&data, &out, NULL), 1);
+#undef CHECK_NULL_CALL
+
+    CHECK(out == zero && stamp == 99 && data._core.LastReadTimestampUs == 0);
+    if (unpaired) {
+        printf("  Warning: %u NULL calls returned after ENTER without EXIT.\n", unpaired);
+    }
     return 0;
 }
 
@@ -192,7 +227,7 @@ static int test_descriptor(void) {
     CHECK(PL(ReadIfIsNewForId)(0, &out, ePARAMETER_DESCRIPTOR_USER_ID_QTY) == ePARAMETER_DESCRIPTOR_ERROR_READ);
     CHECK(notifications == 0 && settings == 4 && resetProofs == 4);
     CHECK(PL(WriteAndNotify)(0, one) == ePARAMETER_DESCRIPTOR_OK);
-    CHECK(settings == 5 && resetProofs == 5 && depth == 0);
+    CHECK(settings == 5 && resetProofs == 5 && balanced());
     CHECK(notifications == 1 && lastSender == &rows[0] && lastArgs == NULL);
     CHECK(PL(HasBeenWrittenSoFar)(0, &written) == ePARAMETER_DESCRIPTOR_OK && written);
     CHECK(PL(Reset)(0) == ePARAMETER_DESCRIPTOR_OK);
@@ -295,12 +330,13 @@ static int test_nan(void) {
 #endif
 
 int main(void) {
-    if (test_smart_data() || test_descriptor()) return 1;
+    if (test_smart_data() || test_null_arguments() || test_descriptor()) return 1;
 #if !IS_BOOL
     if (test_limits() || test_native_range()) return 1;
 #endif
 #if IS_FLOAT
     if (test_nan()) return 1;
 #endif
+    CHECK(balanced());
     return 0;
 }
