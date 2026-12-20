@@ -19,6 +19,7 @@ from pl_codegen.codegen.files import apply_fixed_tags, fixed_tags
 from pl_codegen.codegen.files.param_table_h import ADDRESS_MAX, READ_ONLY_TAGS, system_of
 from pl_codegen.config import (FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config, relative_to_root,
                                resolve_sublist)
+from pl_codegen.layout.memory_map import MemoryMap, allocate, change_warning
 from pl_codegen.errors import CodeGeneratorError, DiagnosticCollector, Severity, SourceLocation
 from pl_codegen.layout.tag_offset import reserved_log_ids
 from pl_codegen.model.defines import (COLUMN_SYSTEM_NAMES, COLUMN_TYPES, GENERATED_DEFINES,
@@ -912,6 +913,8 @@ class Document:
             kept = list(fixed_tags(self.config))
             if self.config.output.format == FORMAT_PARAM_TABLE:
                 kept += READ_ONLY_TAGS
+            else:
+                kept.append("Tag4")
             for tag_id in kept:
                 if tag_id in node.tags:
                     tags[tag_id] = node.tags[tag_id]
@@ -2243,7 +2246,19 @@ class Document:
         """
         return sum(1 for item in self.validate() if item["code"] == code)
 
-    def generate(self) -> Dict[str, object]:
+    def memory_preview(self, rebuild=False):
+        error = self.reread_project()
+        if error:
+            raise CodeGeneratorError(error)
+        if self.config.output.format != FORMAT_SMART_DATA:
+            raise CodeGeneratorError("Memory Map is available in Smart Data projects.")
+        pending = (self.path, self.model) if self.path and self.dirty else None
+        model = Pipeline(self.config).load_model(DiagnosticCollector(), pending=pending)
+        previous = MemoryMap.read(self.config.output.xml_file)
+        current = allocate(model, previous, rebuild)
+        return previous, current, change_warning(previous, current, rebuild)
+
+    def generate(self, *, rebuild=False, approved=None) -> Dict[str, object]:
         """Save pending edits, then generate from the same files as the command line."""
         # The project file is read again first, so that generating from the
         # editor and running run_generate.py can never write to two different
@@ -2271,7 +2286,7 @@ class Document:
         # reading the very same project, generated nothing.
         model = pipeline.load_model(diagnostics)
 
-        result = pipeline.generate(model, diagnostics)
+        result = pipeline.generate(model, diagnostics, rebuild=rebuild, approved=approved)
         drift = result.drift
         return {
             "success": result.success,

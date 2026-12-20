@@ -2766,14 +2766,14 @@ def test_the_project_file_is_plain_json(work: Path) -> None:
 
 
 def test_a_free_tag_takes_a_number(work: Path) -> None:
-    """A number typed into Tag1..Tag4 is a number, as it is read from the file.  (Asked for.)
+    """A number typed into Tag1..Tag3 is a number, as it is read from the file.  (Asked for.)
 
     The box is text, so '7' arrived as the text '7', and the free-tag rule - a
     number or a C identifier - reported it as neither.  Only in the editor: the
     build read the saved file, got the number 7 and passed.
     """
     document, api, _config = open_copy(work)
-    free = [spec.tag_id for spec in TAG_REGISTRY if spec.kind is TagKind.FREE]
+    free = ["Tag1", "Tag2", "Tag3"]
     wanted = {tag_id: number for number, tag_id in enumerate(free, start=7)}
 
     def send(tag_id: str, text: str) -> None:
@@ -3004,7 +3004,7 @@ def test_an_emptied_free_tag_is_no_tag(work: Path) -> None:
 
 
 def test_the_free_tags_have_columns(work: Path) -> None:
-    """The table shows Tag1 .. Tag4, each headed by what the project says it means.  (Asked for.)"""
+    """The table shows three free tags and the read-only storage index.  (Asked for.)"""
     document, api, config = open_copy(work, empty=True)
     data = json.loads(config.read_text(encoding="utf-8"))
     data["tag_descriptions"] = {"Tag1": "Saveable", "Tag2": ""}
@@ -3016,7 +3016,9 @@ def test_the_free_tags_have_columns(work: Path) -> None:
 
     web = APP_DIR / "src" / "pl_gui" / "web"
     grid = (web / "grid.js").read_text(encoding="utf-8")
-    for number in (1, 2, 3, 4):
+    equal(specs["Tag4"]["label"], "Storage Index", "project storage is read-only")
+    check("mine[0]?.storageIndex" in grid, "each leaf shows its generated index")
+    for number in (1, 2, 3):
         check(f'{{ key: "tag{number}", tag: "Tag{number}"' in grid, f"Tag{number} has a column")
         check(f"tag{number}: tags.Tag{number}" in grid, f"and its cells show the value")
     check("grid-head-note" in grid, "a heading carries the meaning")

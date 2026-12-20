@@ -292,7 +292,9 @@ const gridView = {
         tag1: tags.Tag1 == null ? "" : String(tags.Tag1),
         tag2: tags.Tag2 == null ? "" : String(tags.Tag2),
         tag3: tags.Tag3 == null ? "" : String(tags.Tag3),
-        tag4: tags.Tag4 == null ? "" : String(tags.Tag4),
+        tag4: this.smartData
+          ? (shape.leaf ? String(mine[0]?.storageIndex ?? "—") : "")
+          : (tags.Tag4 == null ? "" : String(tags.Tag4)),
         enable: node.enable ? "yes" : "no",
         /* What this row means, read the same way. */
         desc: texts.description || "",

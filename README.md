@@ -7,6 +7,10 @@ The project consists of the application used to create and manage parameter
 lists, together with the libraries required to use the generated parameter-list
 structures in the target application.
 
+Smart Data projects use **Memory Map** to review persistent SETTING indexes.
+Keep the last generated aggregate XML with each project. See the [application
+guide](paramgen/README.md#memory-map) for migration and rebuild rules.
+
 ## Project structure
 
 | Folder | Description |

@@ -2,9 +2,12 @@
 
 The generator: model, validation, offsets, C output.
 
-Its only input is a **project file** and the XML models it names. It never
-learns what wrote those XMLs - the editor in `../pl_gui/` does, and so could a
-text editor. That is what makes the same model always produce the same C.
+Inputs include the **project file**, its XML sublists and, for Smart Data,
+the last generated aggregate XML. Keep that aggregate with the project.
+Its MemoryMap records the version, last allocated Storage Index and individual
+slots for enabled and temporarily disabled settings. layout/memory_map.py
+matches the full C path and data type, independently of descriptor order.
+The generator stages the outputs and publishes the aggregate last.
 
 `app_home.py` is where the paramgen/project split lives: the app is three folders
 up (`paramgen/src/pl_codegen` -> `paramgen/`), a project is somewhere else entirely, and
@@ -15,7 +18,7 @@ every path in a project file is resolved from the project file itself.
 | `model/` | the parameter, the list, value types, tags, the structure types and the enumerations |
 | `xml_model/` | model ⟷ XML: schema, reader, writer, and the types file (structures and enumerations) |
 | `validation/` | one class per rule, and the collector that runs them |
-| `layout/` | tag offsets, and the memory-layout drift check |
+| `layout/` | project storage indexes, tag offsets and the memory-layout drift check |
 | `codegen/` | one builder per generated file |
 
 A **structure type** is a `struct` declaration, in `model/struct_type.py`. A

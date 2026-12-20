@@ -96,3 +96,33 @@ tool's. Copy the two folders in by hand when a project needs them.
 The four drop-down lists (system names, parameter modes, types, data types) are
 the **company's**, not a project's: they live in `var/choices.json` and every
 project on this machine reads the same one.
+
+## Memory Map
+
+For **Smart Data**, open **Memory Map** next to **Generate code**. Search by
+full or partial name, or by exact Storage Index. The editor displays committed
+indexes. The dialog labels proposed changes as a preview. Review the warning
+before generating. Cancelling leaves the previous output intact. The CLI asks
+the same question. Use `--accept-memory-map` for a reviewed automated build.
+
+* Keep the aggregate XML named by `full_parameter_list_file` with the project.
+  A missing or legacy aggregate starts a fresh map at version 1. Old Tag4
+  values in either input are ignored. Sublist values survive saves. Parameter
+  Table projects retain their existing free tags.
+* Each enabled SETTING leaf gets a positive index in its read-only uint32_t
+  descriptor member `Tag4`. Other categories get zero. The aggregate stores
+  scalar StorageIndex values and a MemoryMap of individual paths including
+  array elements and structure fields. Never infer one member from another.
+* Match full names and data types against the last successful generation.
+  Reordering or moving between lists preserves slots. New names, changed types
+  and returning deleted values append after the last index. Disabling reserves
+  the slot. Deleting, shrinking or leaving SETTING retires it.
+* **Rebuild storage indexes** previews dense numbering from 1 in build order,
+  dropping disabled reservations. Use **Discard rebuild** to cancel. A successful
+  rebuild increments the layout version once, even if the order is unchanged.
+  Ordinary changes never increment it. Plan migration of stored values before
+  installing firmware with a rebuilt map.
+* With the default prefix, `PARAMETER_LIST_LAST_STORAGE_INDEX` includes holes,
+  `PARAMETER_LIST_TYPE_SETTING_QTY` counts active settings and
+  `PARAMETER_LIST_MEMORY_LAYOUT_VERSION` is project-specific. For a zero-based
+  array use `index - 1` only after checking that the index is positive.

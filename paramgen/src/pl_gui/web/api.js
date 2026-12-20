@@ -63,7 +63,8 @@ const api = {
   setProjectSettings(fingerprint, changes) {
     return this.call("set_project_settings", { fingerprint, changes });
   },
-  generate()                 { return this.call("generate"); },
+  memoryMap(rebuild)         { return this.call("memory_map", { rebuild }); },
+  generate(rebuild, confirmed = false) { return this.call("generate", { rebuild, confirmed }); },
   nextLogId()                { return this.call("next_log_id"); },
 
   /* the parameter lists of the project */

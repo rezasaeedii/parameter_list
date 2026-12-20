@@ -61,7 +61,7 @@ class ParameterListTableHeader(FileBuilder):
         # ---- table 3: the MemoryOffset of every parameter, per tag --------
         text += self.comment.generate_block(
             self.table.generate(self._offset_rows()) + self._offset_note(),
-            title="MemoryOffset of every parameter, per tag")
+            title="Project Storage Index and tag byte offsets")
         text += "\n"
 
         text += self.marker.generate("Exported macros")
@@ -114,10 +114,11 @@ class ParameterListTableHeader(FileBuilder):
         the reader wants next to the tags - but it is not one of them, so it
         gets its own column rather than a place in the tag loop.
         """
-        rows = [["Index", "Name"] + [spec.tag_id for spec in TAG_REGISTRY] + ["LogID range"]]
+        tags = [spec for spec in TAG_REGISTRY if spec.tag_id != "Tag4"]
+        rows = [["Index", "Name"] + [spec.tag_id for spec in tags] + ["LogID range"]]
         for parameter in self.model.parameters:
             row = [self._index_of(parameter.name, parameter), parameter.name]
-            for spec in TAG_REGISTRY:
+            for spec in tags:
                 row.append(_tag(parameter.tags.get(spec.tag_id)))
             row.append(self._log_id_range(parameter))
             rows.append(row)
@@ -178,11 +179,13 @@ class ParameterListTableHeader(FileBuilder):
     # -- table 3 : the offsets ---------------------------------------------
     def _offset_rows(self) -> List[List[str]]:
         tags = [spec for spec in TAG_REGISTRY
-                if self.offsets.area(spec.tag_id) and self.offsets.area(spec.tag_id).entries]
-        rows = [["Index", "Name", "Bytes"] + [spec.tag_id for spec in tags]]
+                if spec.tag_id != "Tag4" and self.offsets.area(spec.tag_id)
+                and self.offsets.area(spec.tag_id).entries]
+        rows = [["Index", "Name", "Bytes", "Storage Index"] + [spec.tag_id for spec in tags]]
 
         for index, parameter in enumerate(self.parameters):
-            row = [str(index), parameter.name, str(reserved_size(parameter))]
+            row = [str(index), parameter.name, str(reserved_size(parameter)),
+                   str(parameter.tag("Tag4") or 0)]
             for spec in tags:
                 if self.offsets.has_entry(spec.tag_id, parameter.name):
                     row.append(str(self.offsets.offset(spec.tag_id, parameter.name)))
@@ -214,7 +217,8 @@ class ParameterListTableHeader(FileBuilder):
     def _offset_note() -> List[str]:
         return [
             "",
-            "Every tag owns an independent counter that starts at 0 and advances by",
+            "Storage Index is a one-based SETTING slot. Zero means no slot.",
+            "Each remaining tag has a byte offset starting at 0 and advancing by",
             "sizeof(value) * array size for every parameter that carries the tag.",
             "'-' means the tag is not active for that parameter, so its offset is 0.",
         ]

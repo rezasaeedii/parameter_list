@@ -40,6 +40,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 SUITES = [
     ("validation rules", "tests/run_validation_test.py"),
+    ("project memory map", "tests/run_memory_map_test.py"),
     ("the editor", "tests/run_editor_test.py"),
     ("every project setting", "tests/run_settings_test.py"),
     ("the project settings dialog", "tests/run_project_settings_test.py"),

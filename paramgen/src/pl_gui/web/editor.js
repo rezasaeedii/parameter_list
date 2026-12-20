@@ -110,6 +110,7 @@ const editorView = {
       /* one cell of the generated table, not a row above some */
       isValue: node.kind !== "struct" && (node.arraySize <= 1 || path.endsWith("]")),
       index: generated ? generated.index : null,
+      storageIndex: generated?.storageIndex,
       logId: generated ? generated.logId : null,
       description: texts.description || "",
       descriptionAbove: texts.descriptionAbove || "",
@@ -498,7 +499,8 @@ const editorView = {
       <span class="v">${escapeHtml(node.effectiveType || "—")}</span></div>`;
 
     for (const spec of state.tagSpecs) {
-      const value = node.effectiveTags[spec.id];
+      const value = spec.id === "Tag4" && state.project.format === "smart_data"
+        ? (this.value?.storageIndex ?? node.effectiveTags[spec.id]) : node.effectiveTags[spec.id];
       const shown = value === null || value === undefined ? "—"
                   : typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : String(value);
       rows += `<div class="inherited-row"><span class="k">${escapeHtml(spec.label)}</span>
@@ -547,6 +549,13 @@ const editorView = {
     html += `<div class="grid">`;
 
     for (const spec of state.tagSpecs) {
+      if (!table && spec.id === "Tag4") {
+        const index = this.value?.storageIndex ?? node.tags.Tag4 ?? "—";
+        html += `<div class="field"><label>Storage Index</label>
+          <div class="read-only-value mono">${escapeHtml(String(index))}</div>
+          <span class="hint">Last generated map · read-only</span></div>`;
+        continue;
+      }
       const value = node.tags[spec.id];
       let label = `${spec.label}${spec.mandatory ? ' <span class="req">*</span>' : ""}`;
 

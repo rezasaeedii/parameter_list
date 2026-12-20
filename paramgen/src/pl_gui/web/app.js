@@ -94,6 +94,14 @@ const app = {
     /* No project open is not an error - it is where the editor starts on a
        machine that has just had the app copied onto it. */
     this.paintProject(state);
+    if (!state.project || state.project.file !== this.mapProject || this.isParamTable()) {
+      this.rebuildMap = false;
+      this.mapProject = state.project?.file;
+    }
+    const mapButton = document.getElementById("btn-memory-map");
+    mapButton.hidden = !state.project || this.isParamTable();
+    mapButton.textContent = this.rebuildMap ? "Memory Map · Preview" : "Memory Map";
+    gridView.smartData = !this.isParamTable();
     if (!state.project) {
       /* The file name and the counts belong to a project. Left as they were
          they would describe the one that was just closed, which is worse than
@@ -132,6 +140,7 @@ const app = {
     /* What each free tag means in this project, for its column's heading. */
     for (const column of gridView.columns.filter((item) => item.tag)) {
       const spec = (state.tagSpecs || []).find((item) => item.id === column.tag);
+      if (column.tag === "Tag4") column.label = gridView.smartData ? "Storage Index" : "Tag4";
       column.note = (spec && spec.meaning) || "";
     }
 
@@ -1930,6 +1939,7 @@ ${item.path}
     });
 
     on("btn-lists-select", () => this.editListSelection());
+    on("btn-memory-map", () => this.memoryMap());
     on("btn-generate", () => this.generate());
 
     /* One box that looks in every column, next to the per-column filters -
@@ -2073,11 +2083,63 @@ ${item.path}
   },
 
   /* ------------------------------------------------------------ actions */
+  async memoryMap(rebuild = this.rebuildMap) {
+    try {
+      const map = await api.memoryMap(rebuild);
+      if (!map.ok) throw new Error(map.message);
+      this.rebuildMap = rebuild;
+      document.getElementById("btn-memory-map").textContent =
+        rebuild ? "Memory Map · Preview" : "Memory Map";
+      showModal("Memory Map", `<section class="memory-map">
+        <div class="map-stats">
+          <div>Layout version<strong>${map.version}</strong></div>
+          <div>Last Storage Index<strong>${map.last}</strong></div>
+          <div>Active settings<strong>${map.rows.length}</strong></div>
+        </div>
+        <p class="modal-note">${map.changed
+          ? "Preview · Changes are saved only after successful code generation."
+          : "Last generated layout · Storage indexes are read-only."}</p>
+        <input type="search" aria-label="Search memory map" placeholder="Search by name or Storage Index" spellcheck="false">
+        <div class="map-list"><table><thead><tr>
+          <th>Storage Index</th><th>Setting</th><th>Data type</th>
+        </tr></thead><tbody></tbody></table></div>
+        <button class="btn" type="button" id="map-rebuild">Rebuild storage indexes…</button>
+        ${rebuild ? '<button class="btn" type="button" id="map-undo">Discard rebuild</button>' : ""}
+      </section>`, null);
+      const search = document.querySelector(".memory-map input");
+      const body = document.querySelector(".memory-map tbody");
+      search.oninput = () => {
+        const q = search.value.trim().toLowerCase();
+        body.innerHTML = map.rows.filter(row => /^\d+$/.test(q)
+          ? String(row.index) === q : row.name.toLowerCase().includes(q)).map(row =>
+          `<tr><td>${row.index}</td><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.type)}</td></tr>`
+        ).join("") || '<tr><td colspan="3">No matching settings</td></tr>';
+        body.parentElement.parentElement.scrollTop = 0;
+      };
+      search.oninput();
+      search.focus();
+      document.getElementById("map-rebuild").onclick = () => {
+        if (confirm("Renumber all active settings from 1 and release all reserved slots? " +
+                    "Existing stored values may be assigned to different settings. " +
+                    "This previews the rebuild until Generate code succeeds.")) this.memoryMap(true);
+      };
+      if (rebuild) document.getElementById("map-undo").onclick = () => this.memoryMap(false);
+    } catch (error) { this.failed("Memory Map", error); }
+  },
+
   async generate() {
     setStatus("Generating…");
     let result;
     try {
-      result = await api.generate();
+      result = await api.generate(this.rebuildMap);
+      while (result.confirmation) {
+        if (!confirm(result.confirmation)) {
+          setStatus("Generation cancelled · No files written");
+          return;
+        }
+        result = await api.generate(this.rebuildMap, true);
+      }
+      if (result.success) this.rebuildMap = false;
     } catch (error) {
       /* Never leave the page sitting on "Generating…": a request that failed
          outright still has to say so. */
@@ -2085,7 +2147,7 @@ ${item.path}
       setStatus("Generation failed");
       return;
     }
-    await this.refresh(true);
+    await this.refresh(false);
     if (!result.success) {
       toast(result.message
         ? `Nothing was generated: ${result.message}`
@@ -2640,7 +2702,7 @@ const SETTINGS_PAGES = [
       { key: "validation.require_unit", label: "Every parameter needs a unit", kind: "bool",
         help: "A parameter without a unit is an error." },
     ] },
-  { id: "tags", title: "Tags", hint: "What Tag1 - Tag4 mean",
+  { id: "tags", title: "Tags", hint: "Application-defined tags",
     intro: "What each free tag means in this project. The parameter form shows it beside " +
            "the tag - Tag1 : Saveable - and the generated header lists it above the table. " +
            "A tag left empty is just its name, as before.",
@@ -2749,6 +2811,7 @@ const settingsDialog = {
     if (field.group) return `<div class="settings-group">${escapeHtml(field.group)}</div>`;
     if (field.kind === "preview") return this.preview();
     const key = field.key;
+    if (key === "tag_descriptions.Tag4" && this.values["output.format"] !== "param_table") return "";
     const notInFile = !this.data.present[key] && !this.changed(key);
     const flags = [
       this.changed(key) ? `<span class="settings-flag changed">changed</span>` : "",

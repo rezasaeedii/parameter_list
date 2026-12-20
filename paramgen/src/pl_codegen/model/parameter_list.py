@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import TYPE_CHECKING, Dict, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
+
+if TYPE_CHECKING:
+    from ..layout.memory_map import MemoryMap
 
 from .defines import Defines
 from .parameter import Parameter, ParameterKind, TagValue
@@ -117,6 +120,9 @@ class ParameterList:
     # Set on the Smart Data build view only.
     identical_counts: Optional[Dict[str, int]] = None
 
+    # Attached only to the generated project view, never to a sublist.
+    memory_map: Optional[MemoryMap] = None
+
     def for_smart_data(self) -> "ParameterList":
         """Keep the first declaration of each identical group in build order."""
         if self.identical_counts is not None:
@@ -223,6 +229,9 @@ class ParameterList:
             first = len(leaves)
             _collect(parameter, [], dict(parameter.tags), parameter.param_type, leaves)
             _distribute_log_ids(leaves[first:], parameter)
+        if self.memory_map is not None:
+            for leaf in leaves:
+                leaf.tags["Tag4"] = self.memory_map.index(leaf)
         return leaves
 
     def struct_parameters(self) -> List[Tuple[str, Parameter]]:

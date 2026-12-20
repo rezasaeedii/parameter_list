@@ -540,7 +540,7 @@ def test_the_generated_code_refuses_other_values(work):
     (work / "fixture.xml").write_text(_LIST, encoding="utf-8")
     (work / "fixture_types.xml").write_text(_TYPES, encoding="utf-8")
     config = compile_test.write_config(work, {"model_files": [str(work / "fixture.xml")]})
-    equal(compile_test.generator_main(["--config", str(config), "--quiet"]), 0, "generated")
+    equal(compile_test.generator_main(["--config", str(config), "--quiet", "--accept-memory-map"]), 0, "generated")
     generated = work / "generated"
     header = (generated / "cg_parameter_list_types.h").read_text(encoding="utf-8")
     true("typedef uint8_t eFlightMode;" in header, "the typedef")
