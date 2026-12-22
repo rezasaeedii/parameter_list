@@ -84,6 +84,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-m", "--model", type=Path, metavar="FILE",
                         help="a parameter sublist (XML) to use instead of the "
                              "configured one(s)")
+    parser.add_argument("--accept-memory-map", action="store_true",
+                        help="approve changed SETTING storage indexes for this build")
     parser.add_argument("--check", action="store_true",
                         help="validate the input only; write no file at all")
     parser.add_argument("--list-rules", action="store_true",
@@ -128,11 +130,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if arguments.check:
             result = pipeline.check(arguments.model)
         else:
-            result = pipeline.run(arguments.model)
+            def confirm(message):
+                if arguments.accept_memory_map:
+                    return True
+                try:
+                    return input(message + " [y/N] ").strip().lower() in ("y", "yes")
+                except (EOFError, OSError):
+                    return False
+            result = pipeline.run(arguments.model, confirm=confirm)
     except CodeGeneratorError as error:
         logger.error("%s", error)
         return EXIT_TOOL_ERROR
 
+    if any(item["code"] == "MAP001" for item in result.diagnostics.to_list()):
+        print("Generation cancelled. No files written.")
+        return EXIT_VALIDATION_FAILED
     if not arguments.quiet or not result.success:
         _print_summary(result, arguments.verbose)
     return EXIT_OK if result.success else EXIT_VALIDATION_FAILED

@@ -59,8 +59,14 @@ class ParameterListDefinesHeader(FileBuilder):
             text += self.define.generate_aligned_block(array_entries)
             text += "\n"
 
-        text += self.comment.generate_line("Number of enabled values per parameter type")
         prefix = self.config.codegen.offset_define_prefix
+        layout = self.model.memory_map
+        if layout is not None:
+            text += self.define.generate_aligned_block([
+                (prefix + "MEMORY_LAYOUT_VERSION", f"({layout.version}U)", "Project memory layout"),
+                (prefix + "LAST_STORAGE_INDEX", f"({layout.last}U)", "Includes retired slots")])
+            text += "\n"
+        text += self.comment.generate_line("Number of enabled values per parameter type")
         counts = Counter(p.param_type.strip().upper() for p in self.parameters)
         text += self.define.generate_aligned_block([
             (type_quantity_macro(name, prefix), f"({counts[name]}U)", None)

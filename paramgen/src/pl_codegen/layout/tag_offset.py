@@ -131,11 +131,14 @@ def build_offset_map(model: ParameterList) -> OffsetMap:
     """Allocate an offset for every (parameter, tag) pair that carries the tag."""
     areas: Dict[str, OffsetArea] = {}
 
+    leaves = model.flatten()
     for spec in TAG_REGISTRY:
         area = OffsetArea(tag=spec)
         cursor = 0
 
-        for parameter in model.flatten():
+        for parameter in leaves:
+            if model.memory_map and spec.tag_id == "Tag4" and not parameter.tag("Tag4"):
+                continue
             if not parameter.has_active_tag(spec.tag_id):
                 continue
             step = reserved_size(parameter)

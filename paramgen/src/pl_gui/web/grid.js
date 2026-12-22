@@ -12,6 +12,19 @@
    one place for the rules to live.
    ========================================================================== */
 
+/* Smart Data displays the project slot ahead of the editable free tags.
+   Keep both the column definitions and the server's tag list in their original order. */
+function displayTagOrder(items, smartData, key = "id") {
+  if (!smartData) return items;
+  const first = items.findIndex(item => item[key] === "Tag1");
+  const storage = items.findIndex(item => item[key] === "Tag4");
+  if (first < 0 || storage <= first) return items;
+  const ordered = items.slice();
+  ordered.splice(storage, 1);
+  ordered.splice(first, 0, items[storage]);
+  return ordered;
+}
+
 const gridView = {
   element: null,
   onSelect: () => {},
@@ -292,7 +305,9 @@ const gridView = {
         tag1: tags.Tag1 == null ? "" : String(tags.Tag1),
         tag2: tags.Tag2 == null ? "" : String(tags.Tag2),
         tag3: tags.Tag3 == null ? "" : String(tags.Tag3),
-        tag4: tags.Tag4 == null ? "" : String(tags.Tag4),
+        tag4: this.smartData
+          ? (shape.leaf ? String(mine[0]?.storageIndex ?? "—") : "")
+          : (tags.Tag4 == null ? "" : String(tags.Tag4)),
         enable: node.enable ? "yes" : "no",
         /* What this row means, read the same way. */
         desc: texts.description || "",
@@ -408,7 +423,8 @@ const gridView = {
        table.  It is left OUT here rather than drawn zero wide: a cell can never
        be narrower than its own padding, so the two of them still ate 24px of
        every row and left a gap where nothing is. */
-    const columns = this.columns.filter((column) => column.width !== "0px");
+    const visible = this.columns.filter((column) => column.width !== "0px");
+    const columns = displayTagOrder(visible, this.smartData, "tag");
     const template = columns.map((column) => column.width).join(" ");
     const all = this.rows(nodes);
     const shown = all.filter((row) => this.matches(row));

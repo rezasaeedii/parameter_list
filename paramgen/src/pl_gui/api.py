@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from pl_codegen import __tool_name__, __version__
 from pl_codegen.app_home import (APP_DIR, LAUNCHER, is_bundled, is_project_file,
                                  project_file_in, projects_home)
+from pl_codegen.layout.memory_map import MemoryMap
 from pl_codegen.codegen.files import fixed_tags
 from pl_codegen.codegen.files.param_table_h import system_of
 from pl_codegen.choices import COLUMNS, NUMBERED, default_choices, default_defines
@@ -106,6 +107,7 @@ class Api:
             "project_settings": self.project_settings,
             "set_project_settings": self.set_project_settings,
             "generate": self.generate,
+            "memory_map": self.memory_map,
             "next_log_id": self.next_log_id,
             "lists": self.lists,
             "new_list": self.new_list,
@@ -211,7 +213,9 @@ class Api:
             "tagSpecs": [
                 {
                     "id": spec.tag_id,
-                    "label": (f"{spec.label} : {meaning}" if meaning else spec.label),
+                    "label": ("Storage Index" if spec.tag_id == "Tag4" and
+                              document.config.output.format == FORMAT_SMART_DATA else
+                              f"{spec.label} : {meaning}" if meaning else spec.label),
                     "kind": spec.kind.value,
                     "mandatory": spec.mandatory,
                     "definesColumn": spec.defines_column,
@@ -221,7 +225,9 @@ class Api:
                     "meaning": meaning,
                 }
                 for spec in TAG_REGISTRY
-                for meaning in [document.config.tag_descriptions.get(spec.tag_id, "")]
+                for meaning in ["" if spec.tag_id == "Tag4" and
+                                document.config.output.format == FORMAT_SMART_DATA else
+                                document.config.tag_descriptions.get(spec.tag_id, "")]
             ],
             # Keys mark read-only fields. Values are their creation defaults.
             "fixedTags": fixed_tags(document.config),
@@ -251,7 +257,8 @@ class Api:
         state = self.state({})
 
         parts = document.merged_parts() or [(document.path, document.model)]
-        indices = _indices_for_parts(parts, document.config.output.format == FORMAT_SMART_DATA)
+        indices = _indices_for_parts(parts, document.config.output.format == FORMAT_SMART_DATA,
+                                     saved=_saved_map(document))
         owners = {Path(m["path"]): m["ownerList"] for m in state["modules"]}
         tree = []
         for (path, part), rows in zip(parts, indices):
@@ -568,6 +575,16 @@ class Api:
         return {"ok": True, "changed": sorted(changes)}
 
     # -- actions --------------------------------------------------------------
+    def memory_map(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            old, layout, warning = self.document.memory_preview(request.get("rebuild") is True)
+            return {"ok": True, "version": layout.version, "last": layout.last,
+                    "changed": bool(warning),
+                    "rows": [{"name": name, "type": slot.data_type, "index": slot.index}
+                             for name, slot in layout.slots.items() if slot.enabled]}
+        except (CodeGeneratorError, OSError) as error:
+            return {"ok": False, "message": str(error)}
+
     def generate(self, _request: Dict[str, Any]) -> Dict[str, Any]:
         """Generate the code, and turn a tool error into an answer, not a crash.
 
@@ -577,7 +594,24 @@ class Api:
         to read, so it comes back as a failed result with the reason in it.
         """
         try:
-            return self.document.generate()
+            document = self.document
+            error = document.reread_project()
+            if error:
+                raise CodeGeneratorError(error)
+            rebuild = _request.get("rebuild") is True
+            if document.config.output.format != FORMAT_SMART_DATA:
+                return document.generate()
+            preview = document.memory_preview(rebuild)
+            warning = preview[2]
+            # Bind approval to the actual before/after maps, even when counts
+            # match. Nothing, including pending sublist edits, was saved yet.
+            approved = getattr(self, "_pending_map", None)
+            self._pending_map = None
+            if warning and not (_request.get("confirmed") is True and approved == (document, preview)):
+                self._pending_map = (document, preview)
+                return {"success": False, "confirmation": warning, "files": [],
+                        "message": warning, "saved": "", "count": 0}
+            return document.generate(rebuild=rebuild, approved=preview)
         except (CodeGeneratorError, OSError) as error:
             return {"success": False, "files": [], "count": 0, "saved": "",
                     "modules": [str(path) for path in self.document.config.inputs.model_files],
@@ -739,6 +773,15 @@ def _log_ids_by_declaration(document) -> Dict[str, List[int]]:
 RowValues = Dict[str, List[Dict[str, Any]]]
 
 
+def _saved_map(document):
+    if document.config.output.format == FORMAT_SMART_DATA:
+        try:
+            return MemoryMap.read(document.config.output.xml_file)
+        except CodeGeneratorError:
+            pass  # Keep the editor usable. Memory Map and Generate report the error.
+    return None
+
+
 def _indices_by_row(document, per_list: bool = False) -> List[RowValues]:
     """One ``dotted declaration path -> one entry per value it produces`` per
     top level row of the tree being drawn, in the tree's order.
@@ -771,13 +814,14 @@ def _indices_by_row(document, per_list: bool = False) -> List[RowValues]:
         return []
     parts = parts or [(document.path, document.model)]
     smart = document.config.output.format == FORMAT_SMART_DATA
-    for (path, _), rows in zip(parts, _indices_for_parts(parts, smart, per_list)):
+    for (path, _), rows in zip(parts, _indices_for_parts(parts, smart, per_list, _saved_map(document))):
         if path == document.path:
             return rows
     return []
 
 
-def _indices_for_parts(parts, share_identical: bool, per_list: bool = False) -> List[List[RowValues]]:
+def _indices_for_parts(parts, share_identical: bool, per_list: bool = False,
+                       saved: Optional[MemoryMap] = None) -> List[List[RowValues]]:
     """Number generated leaves once; show the same numbers on every identical copy."""
     aliases = {}
     if share_identical:
@@ -798,9 +842,13 @@ def _indices_for_parts(parts, share_identical: bool, per_list: bool = False) -> 
                 continue
             found: RowValues = {}
             for leaf in ParameterList(parameters=[parameter]).flatten():
-                found.setdefault(strip_array_indices(leaf.name), []).append(
-                    {"index": index, "name": leaf.name, "logId": leaf.log_id,
-                     "description": leaf.description, "userName": leaf.user_name or ""})
+                row = {"index": index, "name": leaf.name, "logId": leaf.log_id,
+                       "description": leaf.description, "userName": leaf.user_name or ""}
+                if share_identical:
+                    slot = saved.index(leaf) if saved else 0
+                    setting = (leaf.param_type or "").strip().upper() == "SETTING"
+                    row["storageIndex"] = slot or (None if setting else 0)
+                found.setdefault(strip_array_indices(leaf.name), []).append(row)
                 index += 1
             all_rows.append(found)
         by_list.append(all_rows[start:])
@@ -815,6 +863,8 @@ def _row(rows: List[RowValues], position: int) -> RowValues:
 def _list_tree(document: Document, part: ParameterList, rows: List[RowValues],
                log_ids: Optional[Dict[str, List[int]]] = None) -> List[Dict[str, Any]]:
     fixed = fixed_tags(document.config)
+    if document.config.output.format == FORMAT_SMART_DATA:
+        fixed = {**fixed, "Tag4": 0}
     return [_node(child, child.name, {}, None, log_ids=log_ids, indices=_row(rows, i),
                   fixed=fixed, row_prefix=prefix)
             for i, (child, prefix) in enumerate(zip(part, document.edit_prefixes(part.parameters)))]
@@ -871,6 +921,10 @@ def _node(parameter: Parameter, path: str,
     if not is_field and fixed:
         for tag_id, default in fixed.items():
             shown_tags[tag_id] = effective.setdefault(tag_id, default)
+    if fixed and "Tag4" in fixed:
+        values = (indices or {}).get(path, [])
+        shown_tags["Tag4"] = effective["Tag4"] = (
+            values[0].get("storageIndex") if len(values) == 1 else None)
     effective_type = inherited_type if is_field else parameter.param_type
     rows, inside = _row_texts(parameter, above if above is not None else {(): ("", "")})
     # the declaration's row, for the form of a declaration: what it reads from
@@ -956,7 +1010,7 @@ def _node(parameter: Parameter, path: str,
                            log_ids, indices,
                            bool(parameter.enable) and parent_enabled,
                            parameter.value_type_name or owner_type,
-                           inside, row_prefix=row_prefix)
+                           inside, fixed=fixed, row_prefix=row_prefix)
                      for child in parameter.children],
     }
 

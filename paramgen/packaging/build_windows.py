@@ -585,7 +585,9 @@ def compare_generated_code(stage: Path, pythons: dict, say=print) -> None:
                 shutil.copytree(source, copy, ignore=shutil.ignore_patterns("cg_parameter_list"))
                 answer = subprocess.run(
                     [str(python), "-I", "-B", str(stage / "paramgen" / "bin" / "run_generate.py"),
-                     "-q", "-c", str(copy)], capture_output=True, text=True, cwd=stage,
+                     # Only the disposable fixture is allowed to create a fresh map unattended.
+                     "-q", "-c", str(copy), "--accept-memory-map"],
+                    capture_output=True, text=True, cwd=stage,
                     env={**os.environ, "PARAMGEN_STATE_DIR": str(state)})
                 if answer.returncode != 0:
                     raise RuntimeError(f"{label} could not generate {project}:\n"

@@ -143,6 +143,8 @@ class TagValueRangeRule(ValidationRule):
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         for parameter in declared_values(model):
             for tag_id, value in parameter.tags.items():
+                if tag_id == "Tag4" and self.config.output.format != FORMAT_PARAM_TABLE:
+                    continue
                 if not isinstance(value, int) or isinstance(value, bool):
                     continue
                 spec = TAGS_BY_ID.get(tag_id)
@@ -161,10 +163,12 @@ class FreeTagSyntaxRule(ValidationRule):
     """Free tags must be either a number or a C identifier."""
 
     rule_id = "TAG_FREE"
-    description = "Free tags (Tag1..Tag4) must hold a number or a C identifier."
+    description = "Free tags (Tag1..Tag3, also Tag4 in Parameter Table) require a number or a C identifier."
 
     def check(self, model: ParameterList, diagnostics: DiagnosticCollector) -> None:
         for spec in TAG_REGISTRY:
+            if spec.tag_id == "Tag4" and self.config.output.format != FORMAT_PARAM_TABLE:
+                continue
             if spec.kind is not TagKind.FREE:
                 continue
             for parameter in declared_values(model):

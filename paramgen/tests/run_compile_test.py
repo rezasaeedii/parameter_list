@@ -748,7 +748,8 @@ _NUMERIC_NAME_CHECKS = """
             puts("reset-proof IDs must follow the flattened descriptor order");
             return 1;
         }
-        if (ParameterList[index].TagParamMode != (uint8_t)PARAM_MODE_USER) {
+        if (ParameterList[index].Tag4 != 0U ||
+            ParameterList[index].TagParamMode != (uint8_t)PARAM_MODE_USER) {
             puts("a nested array element lost the access mode of its owner");
             return 1;
         }
@@ -765,7 +766,7 @@ _NUMERIC_NAME_CHECKS = """
         || fParameterList_GetResetProofSize() != bytes || fParameterList_GetLoggableSize() != bytes
         || fParameterList_GetLogEncryptionSize() != bytes || fParameterList_GetTag1Size() != bytes
         || fParameterList_GetTag2Size() != bytes || fParameterList_GetTag3Size() != bytes
-        || fParameterList_GetTag4Size() != bytes) {
+        || PARAMETER_LIST_TAG_TAG4_QTY != 0U || PARAMETER_LIST_LAST_STORAGE_INDEX != 0U) {
         puts("wrong tag size for the nested array values");
         return 1;
     }
@@ -1132,6 +1133,9 @@ int main(void) {
     if (ParameterList[AZIMUTH].Type != ePARAMETER_TYPE_DIAGNOSTIC
         || ParameterList[MOTOR].Type != ePARAMETER_TYPE_SETTING
         || ParameterList[MOTOR].Tag1 != UINT32_MAX
+        || ParameterList[AZIMUTH].Tag4 != 0U || ParameterList[MOTOR].Tag4 != 1U
+        || ParameterList[MOTOR + 1U].Tag4 != 2U
+        || PARAMETER_LIST_MEMORY_LAYOUT_VERSION != 1U || PARAMETER_LIST_LAST_STORAGE_INDEX != 2U
         || PARAMETER_LIST_TYPE_SETTING_QTY != 2U || PARAMETER_LIST_TYPE_COMMAND_QTY != 0U
         || PARAMETER_LIST_TYPE_DIAGNOSTIC_QTY != 1U || PARAMETER_LIST_TAG_TAG1_QTY != 2U
         || PARAMETER_LIST_TAG_PARAM_MODE_QTY != 1U || PARAMETER_LIST_TAG_SYSTEM_NAME_QTY != 1U
@@ -1504,7 +1508,7 @@ def check_one(variant: dict, with_example: bool) -> bool:
                 "numbers": {"systemNames": {"SYS_NAV": 255}, "paramModes": {"PARAM_MODE_USER": 255}},
             }), encoding="utf-8")
         with patch.object(choices, "CHOICES_FILE", choice_file):
-            exit_code = generator_main(["--config", str(config_path), "--quiet"])
+            exit_code = generator_main(["--config", str(config_path), "--quiet", "--accept-memory-map"])
         if exit_code != 0:
             print(f"  FAILED: the generator returned {exit_code} on the test fixture.")
             return False

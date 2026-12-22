@@ -160,9 +160,9 @@ class OutputConfig:
     #: Where the generated ``.c`` / ``.h`` files go.  **This is the one to
     #: change** to write straight into a firmware tree.
     code_directory: Path = Path("cg_parameter_list")
-    #: A copy of the merged model, written after every run.  It is not
-    #: generated code: it is what the next run compares against to see whether
-    #: the memory layout moved, and it is never written over a list the editor
+    #: Aggregate written after each successful build. Smart Data projects
+    #: persist their storage slots and layout version here. The next run also
+    #: checks for drift against it. Never write it over a list the editor
     #: owns.  Spelled ``full_parameter_list_file`` in a project file;
     #: ``last_build_file``, ``snapshot_file`` and ``xml_file`` are older names
     #: and still work.

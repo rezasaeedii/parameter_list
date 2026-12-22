@@ -56,6 +56,12 @@ def read_xml(path: Path, diagnostics: DiagnosticCollector) -> ParameterList:
             f"('{sch.SCHEMA_VERSION}').", SourceLocation(file=str(path)))
 
     model = ParameterList()
+    if root.find("MemoryMap") is not None:
+        from ..layout.memory_map import MemoryMap
+        try:
+            model.memory_map = MemoryMap.from_root(root)
+        except (ValueError, KeyError) as error:
+            raise CodeGeneratorError(f"Invalid memory map in {path}: {error}") from error
     model.generator_version = root.get(sch.ATTR_GENERATOR_VERSION, "")
     model.generated_at = root.get(sch.ATTR_GENERATED_AT, "")
 
@@ -223,6 +229,8 @@ def _read_parameter(element: ET.Element, path: Path,
     if tags_element is not None:
         for tag_element in tags_element.findall(sch.TAG):
             tag_id = tag_element.get(sch.ATTR_ID, "")
+            if tag_id == "StorageIndex":
+                tag_id = "Tag4"
             spec = TAGS_BY_ID.get(tag_id)
             raw = tag_element.get(sch.ATTR_VALUE)
             if spec is None:
@@ -230,6 +238,8 @@ def _read_parameter(element: ET.Element, path: Path,
                                     parameter.source)
                 continue
             parameter.tags[tag_id] = convert_tag(spec.kind, raw)
+            if tag_element.get(sch.ATTR_ID) == "Tag4":
+                parameter.legacy_tag4 = raw
 
     description_element = element.find(sch.DESCRIPTION)
     if description_element is not None and description_element.text:

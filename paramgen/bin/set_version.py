@@ -25,9 +25,8 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parent.parent
 INIT_FILE = APP_DIR / "src" / "pl_codegen" / "__init__.py"
 
-#: Three pairs of digits separated by dots, the way the company numbers its
-#: releases: 01.01.85.
-VERSION_FORMAT = re.compile(r"\d{2}\.\d{2}\.\d{2}")
+#: One or two major digits, with two-digit minor and patch numbers.
+VERSION_FORMAT = re.compile(r"\d{1,2}\.\d{2}\.\d{2}")
 
 #: How a version is written, said the same way in every message.
 EXAMPLE = "01.01.85"
@@ -43,8 +42,8 @@ class VersionError(Exception):
 def check_format(version: str) -> None:
     if not VERSION_FORMAT.fullmatch(version):
         raise VersionError(
-            f"'{version}' is not a valid version. Use three pairs of digits "
-            f"separated by dots, like {EXAMPLE}.")
+            f"'{version}' is not a valid version. Use X.XX.XX or XX.XX.XX "
+            f"like 1.01.85 or {EXAMPLE}.")
 
 
 def current_version(init_file: Path = INIT_FILE) -> str:
@@ -94,7 +93,7 @@ def main(argv: list) -> int:
         if argv:
             version = argv[0].strip()
         else:
-            print("  Type the new version as three pairs of digits, like xx.xx.xx")
+            print("  Type the new version as x.xx.xx or xx.xx.xx")
             print(f"  Press Enter on its own to keep {current}.")
             print()
             # a byte-order mark is what PowerShell puts in front of text piped

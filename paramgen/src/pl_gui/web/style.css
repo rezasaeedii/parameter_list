@@ -1019,3 +1019,21 @@ html, body {
 :root[data-theme="dark"] input::placeholder,
 :root[data-theme="dark"] textarea::placeholder { color: var(--ink-faint); }
 :root[data-theme="dark"] option { background: var(--surface-2); color: var(--ink); }
+
+/* Project memory map */
+.modal-card:has(.memory-map) { width: min(700px, 94vw); }
+.map-stats { display: flex; gap: 12px; }
+.map-stats > div { flex: 1; background: var(--surface-2); padding: 10px 12px;
+  color: var(--ink-soft); font-size: 12px; border-radius: var(--radius); }
+.map-stats strong { display: block; margin-top: 4px; font-size: 20px; color: var(--ink); }
+.memory-map input { width: 100%; margin: 14px 0 8px; padding: 8px 10px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.map-list { max-height: 39vh; overflow: auto; margin-bottom: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.map-list table { width: 100%; border-spacing: 0; text-align: left; }
+.map-list th { position: sticky; top: 0; background: var(--surface-2); white-space: nowrap; }
+.map-list td, .map-list th { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.map-list td { font: 12px Consolas, monospace; overflow-wrap: anywhere; }
+.map-list td:first-child { width: 115px; color: var(--accent); }
+.map-list td:last-child { width: 140px; }
+.map-list tr:hover { background: var(--accent-soft); }

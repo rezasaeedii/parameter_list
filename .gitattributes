@@ -14,3 +14,6 @@
 # forever after, even right after a fresh checkout with nothing edited.
 paramgen/var/settings.json text eol=lf
 paramgen/var/choices.json text eol=lf
+
+# Preserve the manuals byte-for-byte, including PDF cross-reference offsets.
+paramgen/docs/*.pdf binary

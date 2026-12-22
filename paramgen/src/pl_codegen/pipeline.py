@@ -18,7 +18,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, Optional
+from tempfile import TemporaryDirectory
+from typing import Dict, List, Optional, Tuple
 
 from .codegen.c_style import CStyle
 from .codegen.files import apply_fixed_tags, builders_for
@@ -26,11 +27,13 @@ from .codegen.files.file_builder import GENERATED_MARKER
 from .config import FORMAT_PARAM_TABLE, FORMAT_SMART_DATA, Config
 from .errors import (CodeGeneratorError, DiagnosticCollector, Severity,
                      SourceLocation)
+from .layout.memory_map import MemoryMap, allocate, change_warning
 from .layout.tag_offset import build_offset_map
 from .logging_utils import banner, get_logger
 from .model.parameter_list import ParameterList, merge_lists
 from .model.struct_sync import types_used_by
 from .validation.validator import Validator
+from .xml_model.types_xml import types_file_for, legacy_types_file_for
 from .xml_model.xml_reader import read_xml
 from .layout.drift import LayoutDrift, compare as compare_layout, previous_build
 from .xml_model.xml_writer import write_xml
@@ -68,20 +71,27 @@ class Pipeline:
 
     # -- reading the model -----------------------------------------------
     def load_model(self, diagnostics: DiagnosticCollector,
-                   model_file: Optional[Path] = None) -> ParameterList:
+                   model_file: Optional[Path] = None, *,
+                   pending: Optional[Tuple[Path, ParameterList]] = None) -> ParameterList:
         """The merged parameter list of every configured sublist."""
         paths = [model_file] if model_file else list(self._config.inputs.model_files)
 
         parts = []
         for path in paths:
             self._logger.info("  reading %s", path)
+            if self._config.output.xml_file.resolve() == path.resolve():
+                raise CodeGeneratorError("The aggregate XML must be separate from every sublist.")
             if not path.is_file():
                 raise CodeGeneratorError(
                     f"The parameter sublist '{path}' does not exist.\n"
                     f"Create it in the editor, or fix "
                     f"'inputs.model_files' "
                     f"in {self._config.path.name}.")
-            part = read_xml(path, diagnostics)
+            if pending and path.resolve() == pending[0].resolve():
+                from copy import deepcopy
+                part = deepcopy(pending[1])
+            else:
+                part = read_xml(path, diagnostics)
             if str(path) not in part.source_files:
                 part.source_files.append(str(path))
             parts.append((path, part))
@@ -97,7 +107,8 @@ class Pipeline:
         return apply_fixed_tags(merged, self._config)
 
     def generate(self, model: ParameterList, diagnostics: DiagnosticCollector,
-                 previous: object = _READ_FROM_DISK) -> PipelineResult:
+                 previous: object = _READ_FROM_DISK, *,
+                 rebuild: bool = False, confirm=None, approved=None) -> PipelineResult:
         """Validate *model* and write the C files.
 
         *previous* is the model the last build used; it is what the memory
@@ -115,6 +126,21 @@ class Pipeline:
         if not Validator(self._config).validate(model, diagnostics):
             return PipelineResult(False, diagnostics)
 
+        snapshot = self._config.output.xml_file
+        old = None
+        if self._config.output.format == FORMAT_SMART_DATA:
+            if any(path.resolve() == snapshot.resolve() for path in self._config.inputs.model_files):
+                raise CodeGeneratorError("The aggregate XML must be separate from every sublist.")
+            old = MemoryMap.read(snapshot)
+            layout = allocate(model, old, rebuild)
+            warning = change_warning(old, layout, rebuild)
+            if approved is not None and approved != (old, layout, warning):
+                raise CodeGeneratorError("Memory map changed since preview. Review it and retry.")
+            if warning and confirm is not None and not confirm(warning):
+                diagnostics.error("MAP001", "Generation cancelled. No files written.")
+                return PipelineResult(False, diagnostics)
+            model = replace(model, memory_map=layout)
+
         if previous is _READ_FROM_DISK:
             previous = previous_build(self._config.output.xml_file)
         drift = compare_layout(
@@ -129,30 +155,39 @@ class Pipeline:
         generated: List[Path] = []
         directory = self._config.output.code_directory
 
-        for builder_class in builders_for(self._config):
-            builder = builder_class(model, self._config, offsets, style)
-            path = builder.save(directory)
-            generated.append(path)
-            self._logger.info("  generated %s (%d lines)", path.name,
-                              path.read_text(encoding="utf-8").count("\n"))
-
-        # The copy of the merged model is what the NEXT run compares against, so
-        # it is written last - only a run that got this far counts as "what the
-        # firmware was built from".  The lists it names are named from the
-        # project root, the way the banners of the C files name them.
-        #
-        # Its types file beside it holds the structure types the project USES -
-        # every type a structure of any list is of, and the types those hold -
-        # and not the ones a list declares and nothing uses: those stay in their
-        # own list's types file until somebody deletes them there.
-        full = replace(model, struct_types=types_used_by(model.parameters,
-                                                         model.struct_types))
+        # Stage a complete build before publishing anything. The aggregate
+        # is the commit point, since it is also the next build's allocator.
+        full = replace(model, struct_types=types_used_by(model.parameters, model.struct_types))
         try:
-            write_xml(full, self._config.output.xml_file,
-                      emit_timestamp=self._config.codegen.emit_timestamp,
-                      project_root=self._config.path.parent)
-        except OSError as error:                 # a courtesy file, never fatal
-            self._logger.warning("  could not write the model copy: %s", error)
+            directory.mkdir(parents=True, exist_ok=True)
+            snapshot.parent.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=directory) as code, TemporaryDirectory(dir=snapshot.parent) as xml:
+                files = []
+                for builder_class in builders_for(self._config):
+                    builder = builder_class(model, self._config, offsets, style)
+                    path = builder.save(Path(code))
+                    generated.append(directory / path.name)
+                    files.append((path, generated[-1]))
+                staged = Path(xml) / snapshot.name
+                write_xml(full, staged, emit_timestamp=self._config.codegen.emit_timestamp,
+                          project_root=self._config.path.parent)
+                # Empty type libraries have no companion file.
+                types = types_file_for(staged)
+                files.append((types if types.exists() else None, types_file_for(snapshot)))
+                files.append((staged, snapshot))
+                if model.memory_map and MemoryMap.read(snapshot) != old:
+                    raise CodeGeneratorError("The memory map changed during generation. Please retry.")
+                _publish(files)
+        except OSError as error:
+            raise CodeGeneratorError(f"Could not publish the generated files: {error}") from error
+        for path in generated:
+            self._logger.info("  generated %s", path.name)
+        legacy = legacy_types_file_for(snapshot)
+        if legacy.is_file():
+            try:
+                legacy.unlink()
+            except OSError as error:
+                self._logger.warning("Could not remove the old types file: %s", error)
 
         if drift.breaks_stored_data:
             self._logger.warning("  %s", drift.summary())
@@ -214,7 +249,7 @@ class Pipeline:
                          f"folder.")
 
 
-    def run(self, model_file: Optional[Path] = None) -> PipelineResult:
+    def run(self, model_file: Optional[Path] = None, *, confirm=None) -> PipelineResult:
         """Read the model file(s) and produce the C files."""
         diagnostics = DiagnosticCollector()
         self._logger.info(banner("Reading the parameter list"))
@@ -223,7 +258,7 @@ class Pipeline:
                           len(model), len(model.flatten()))
 
         self._logger.info(banner("Generating the C code"))
-        return self.generate(model, diagnostics)
+        return self.generate(model, diagnostics, confirm=confirm)
 
     def check(self, model_file: Optional[Path] = None) -> PipelineResult:
         """Validate the model without writing any file at all."""
@@ -238,6 +273,33 @@ class Pipeline:
         read = [model_file] if model_file else list(self._config.inputs.model_files)
         return PipelineResult(ok, diagnostics, read[0] if read else None,
                               parameter_count=len(model.flatten()), model_files=read)
+
+
+def _publish(files: List[Tuple[Optional[Path], Path]]) -> None:
+    """Replace each destination atomically, rolling back earlier files on failure."""
+    from shutil import copy2
+    done = []
+    try:
+        for staged, target in files:
+            backup = None
+            if target.exists():
+                folder = staged.parent if staged else files[-1][0].parent
+                backup = folder / f"{len(done)}.bak"
+                copy2(target, backup)
+            if staged is None:
+                if backup is None:
+                    continue
+                target.unlink()
+            else:
+                staged.replace(target)
+            done.append((target, backup))
+    except OSError:
+        for target, backup in reversed(done):
+            if backup is None:
+                target.unlink()
+            else:
+                backup.replace(target)
+        raise
 
 
 def render_diagnostics(diagnostics: DiagnosticCollector, verbose: bool) -> str:

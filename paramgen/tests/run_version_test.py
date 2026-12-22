@@ -106,7 +106,8 @@ def test_the_command_line(folder):
     tool.INIT_FILE = target
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            given = tool.main(["11.22.33"]) == 0 and tool.current_version(target) == "11.22.33"
+            given = tool.main(["1.01.85"]) == 0 and tool.current_version(target) == "1.01.85"
+            given = given and tool.main(["11.22.33"]) == 0 and tool.current_version(target) == "11.22.33"
             bad = tool.main(["1.2.3"]) == 1 and tool.current_version(target) == "11.22.33"
             sys.stdin = io.StringIO("44.55.66\n")
             typed = tool.main([]) == 0 and tool.current_version(target) == "44.55.66"

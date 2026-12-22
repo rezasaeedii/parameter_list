@@ -80,6 +80,19 @@ def model_to_element(model: ParameterList, *, emit_timestamp: bool = True,
         parameters_element.append(_parameter_to_element(parameter, home,
                                                         project_root=project_root))
 
+    if model.memory_map is not None:
+        # A declaration with several leaves cannot represent them with one
+        # number. Its individual slots are stored by full path below.
+        for element in parameters_element.iter(sch.PARAMETER):
+            tags = element.find(sch.TAGS)
+            for tag in list(tags):
+                if tag.get(sch.ATTR_ID) == "Tag4":
+                    tags.remove(tag)
+        for element, parameter in zip(parameters_element, model.parameters):
+            index = model.memory_map.index(parameter)
+            ET.SubElement(element.find(sch.TAGS), sch.TAG, id="StorageIndex",
+                          kind="free", value=str(index))
+        model.memory_map.append_xml(root)
     return root
 
 
@@ -120,6 +133,12 @@ def _parameter_to_element(parameter: Parameter,
     tags = ET.SubElement(element, sch.TAGS)
     for spec in TAG_REGISTRY:
         value = parameter.tags.get(spec.tag_id)
+        if spec.tag_id == "Tag4" and parameter.legacy_tag4 is not None:
+            from .xml_reader import convert_tag
+            if value == convert_tag(spec.kind, parameter.legacy_tag4):
+                ET.SubElement(tags, sch.TAG, id="Tag4", kind=spec.kind.value,
+                              value=parameter.legacy_tag4)
+                continue
         # nothing in it is no tag at all - never value="" in the file
         if value is None or (isinstance(value, str) and not value.strip()):
             continue
