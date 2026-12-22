@@ -498,8 +498,9 @@ const editorView = {
     let rows = `<div class="inherited-row"><span class="k">Type</span>
       <span class="v">${escapeHtml(node.effectiveType || "—")}</span></div>`;
 
-    for (const spec of state.tagSpecs) {
-      const value = spec.id === "Tag4" && state.project.format === "smart_data"
+    const smartData = state.project.format === "smart_data";
+    for (const spec of displayTagOrder(state.tagSpecs, smartData)) {
+      const value = spec.id === "Tag4" && smartData
         ? (this.value?.storageIndex ?? node.effectiveTags[spec.id]) : node.effectiveTags[spec.id];
       const shown = value === null || value === undefined ? "—"
                   : typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : String(value);
@@ -548,7 +549,7 @@ const editorView = {
     if (note) html += `<p class="modal-note">${note}</p>`;
     html += `<div class="grid">`;
 
-    for (const spec of state.tagSpecs) {
+    for (const spec of displayTagOrder(state.tagSpecs, !table)) {
       if (!table && spec.id === "Tag4") {
         const index = this.value?.storageIndex ?? node.tags.Tag4 ?? "—";
         html += `<div class="field"><label>Storage Index</label>
