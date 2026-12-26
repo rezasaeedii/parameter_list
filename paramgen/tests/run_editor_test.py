@@ -3016,7 +3016,7 @@ def test_the_free_tags_have_columns(work: Path) -> None:
 
     web = APP_DIR / "src" / "pl_gui" / "web"
     grid = (web / "grid.js").read_text(encoding="utf-8")
-    equal(specs["Tag4"]["label"], "Storage Index", "project storage is read-only")
+    equal(specs["StorageIndex"]["label"], "Storage Index", "project storage is read-only")
     check("mine[0]?.storageIndex" in grid, "each leaf shows its generated index")
     for number in (1, 2, 3):
         check(f'{{ key: "tag{number}", tag: "Tag{number}"' in grid, f"Tag{number} has a column")

@@ -137,7 +137,7 @@ def build_offset_map(model: ParameterList) -> OffsetMap:
         cursor = 0
 
         for parameter in leaves:
-            if model.memory_map and spec.tag_id == "Tag4" and not parameter.tag("Tag4"):
+            if model.memory_map and spec.tag_id == "StorageIndex" and not parameter.tag("StorageIndex"):
                 continue
             if not parameter.has_active_tag(spec.tag_id):
                 continue

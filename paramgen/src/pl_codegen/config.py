@@ -25,7 +25,7 @@ from .app_home import (PROJECT_FILE_NAME, PROJECT_FILES, default_snippet_file,
                        project_files_in)
 from .errors import CodeGeneratorError
 from .logging_utils import get_logger
-from .model.tags import optional_tags
+from .model.tags import LEGACY_FREE_TAG, TagKind, optional_tags
 
 #: What a generated file name / include guard may be made of.
 _NAME_SAFE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -194,7 +194,7 @@ class CodegenConfig:
     descriptor_symbol: str = "ParameterList"
     quantity_define: str = "PARAMETER_LIST_QTY"
     #: extra ``#include`` lines for the generated .c file.  A free tag
-    #: (Tag1..Tag4) may hold an application constant such as ``APP_FLAG_X``;
+    #: (Tag1..Tag3) may hold an application constant such as ``APP_FLAG_X``;
     #: without the header that declares it the generated file will not compile.
     extra_includes: List[str] = field(default_factory=list)
 
@@ -416,8 +416,8 @@ def _closest(key: str, candidates: Any) -> Optional[str]:
 SECTIONS = frozenset({"project", "inputs", "output", "style", "codegen",
                       "validation", "tag_descriptions"})
 
-#: The tags a project may describe: the free ones, Tag1 .. Tag4.
-DESCRIBED_TAGS = tuple(spec.tag_id for spec in optional_tags())
+#: The tags a project may describe: the free ones, Tag1 .. Tag3.
+DESCRIBED_TAGS = tuple(spec.tag_id for spec in optional_tags() if spec.kind is TagKind.FREE)
 
 
 def _tag_descriptions(raw: Any) -> Dict[str, str]:
@@ -427,7 +427,7 @@ def _tag_descriptions(raw: Any) -> Dict[str, str]:
     if not isinstance(raw, dict):
         get_logger().warning("'tag_descriptions' is not an object of texts - it is ignored.")
         return {}
-    _warn_unknown_keys("tag_descriptions", raw, set(DESCRIBED_TAGS))
+    _warn_unknown_keys("tag_descriptions", raw, set(DESCRIBED_TAGS) | {LEGACY_FREE_TAG})
     return {tag: " ".join(str(raw[tag] or "").split()) for tag in DESCRIBED_TAGS if tag in raw}
 
 

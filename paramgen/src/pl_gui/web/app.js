@@ -140,7 +140,6 @@ const app = {
     /* What each free tag means in this project, for its column's heading. */
     for (const column of gridView.columns.filter((item) => item.tag)) {
       const spec = (state.tagSpecs || []).find((item) => item.id === column.tag);
-      if (column.tag === "Tag4") column.label = gridView.smartData ? "Storage Index" : "Tag4";
       column.note = (spec && spec.meaning) || "";
     }
 
@@ -2706,7 +2705,7 @@ const SETTINGS_PAGES = [
     intro: "What each free tag means in this project. The parameter form shows it beside " +
            "the tag - Tag1 : Saveable - and the generated header lists it above the table. " +
            "A tag left empty is just its name, as before.",
-    fields: ["Tag1", "Tag2", "Tag3", "Tag4"].map((tag) => (
+    fields: ["Tag1", "Tag2", "Tag3"].map((tag) => (
       { key: `tag_descriptions.${tag}`, label: tag, kind: "text", mono: true,
         placeholder: "Not described" })) },
 ];
@@ -2811,7 +2810,6 @@ const settingsDialog = {
     if (field.group) return `<div class="settings-group">${escapeHtml(field.group)}</div>`;
     if (field.kind === "preview") return this.preview();
     const key = field.key;
-    if (key === "tag_descriptions.Tag4" && this.values["output.format"] !== "param_table") return "";
     const notInFile = !this.data.present[key] && !this.changed(key);
     const flags = [
       this.changed(key) ? `<span class="settings-flag changed">changed</span>` : "",

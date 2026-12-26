@@ -199,13 +199,13 @@ typedef struct {
 
     uint8_t TagParamMode;
 
+    uint32_t StorageIndex;                      /*!< Project SETTING slot, zero for other categories. */
+
     uint32_t Tag1;
 
     uint32_t Tag2;
 
     uint32_t Tag3;
-
-    uint32_t Tag4;
 
     const char * pDescription;                  /*!< Free text description; "" when there is none, never NULL. */
 

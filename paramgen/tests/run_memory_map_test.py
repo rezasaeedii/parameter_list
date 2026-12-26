@@ -74,7 +74,7 @@ class Lifecycle(unittest.TestCase):
         field.array_size = 3
         grown = allocate(model, small)
         model.memory_map = grown
-        self.assertEqual([p.tags["Tag4"] for p in model.flatten()], [1, 2, 8, 9, 4, 5, 10, 11, 7])
+        self.assertEqual([p.tags["StorageIndex"] for p in model.flatten()], [1, 2, 8, 9, 4, 5, 10, 11, 7])
         group.name = "Rotor"
         renamed = allocate(model, grown)
         self.assertEqual(renamed.slots["Rotor[0].Gain[0]"].index, 12)
@@ -84,17 +84,17 @@ class Lifecycle(unittest.TestCase):
     def test_nested_field_in_editor(self):
         from pl_gui.api import _indices_for_parts, _node
         motor = setting("Motor", kind=ParameterKind.STRUCT,
-                        children=[setting("Gain"), setting("Trim")], tags={"Tag4": 888})
+                        children=[setting("Gain"), setting("Trim")], tags={"StorageIndex": 888})
         model = ParameterList([motor])
         saved = allocate(model, None)
         rows = _indices_for_parts([("one", model)], True, saved=saved)
-        view = _node(motor, motor.name, {}, None, indices=rows[0][0], fixed={"Tag4": 0})
-        self.assertIsNone(view["tags"]["Tag4"])
-        self.assertEqual([v["effectiveTags"]["Tag4"] for v in view["children"]], [1, 2])
+        view = _node(motor, motor.name, {}, None, indices=rows[0][0], fixed={"StorageIndex": 0})
+        self.assertIsNone(view["tags"]["StorageIndex"])
+        self.assertEqual([v["effectiveTags"]["StorageIndex"] for v in view["children"]], [1, 2])
 
     def test_shared_and_overflow(self):
-        a = ParameterList([setting("X", tags={"Tag4": 42})])
-        b = ParameterList([setting("X", tags={"Tag4": "arbitrary"})])
+        a = ParameterList([setting("X", tags={"StorageIndex": 42})])
+        b = ParameterList([setting("X", tags={"StorageIndex": "arbitrary"})])
         merged = merge_lists([("one", a), ("two", b)], share_identical=True)
         self.assertEqual(len(merged), 1)
         self.assertEqual(allocate(b, allocate(a, None)).last, 1)
@@ -135,21 +135,59 @@ class Project(unittest.TestCase):
         self.assertEqual(before[0], self.source.read_bytes())
         self.assertEqual(MemoryMap.read(self.xml).last, 1)
         self.assertEqual(ET.parse(self.xml).find(".//Tag[@id='StorageIndex']").get("value"), "1")
-        self.assertEqual(self.api.state({})["tree"][0]["tags"]["Tag4"], 1)
+        self.assertEqual(self.api.state({})["tree"][0]["tags"]["StorageIndex"], 1)
         code = "\n".join(Path(p).read_text(encoding="utf-8") for p in result["files"])
-        self.assertIn(".Tag4 = 1U", code)
+        self.assertIn(".StorageIndex = 1U", code)
+        self.assertNotIn("tag4", code.lower())
+        self.assertIsNone(ET.parse(self.xml).find(".//Tag[@id='Tag4']"))
         self.assertIn("PARAMETER_LIST_LAST_STORAGE_INDEX", code)
         self.assertIn("PARAMETER_LIST_MEMORY_LAYOUT_VERSION", code)
         self.assertNotIn("old text!", code)
         self.assertTrue(self.api.generate({})["success"])
         self.doc.update("Airspeed", {"name": "Speed", "tags": dict(
-            self.doc.find("Airspeed").tags, Tag4=999)})
+            self.doc.find("Airspeed").tags, Tag4=999, StorageIndex=888)})
         self.assertIn("confirmation", self.api.generate({}))
         self.assertEqual(before[0], self.source.read_bytes())
         self.build()
         self.assertEqual(MemoryMap.read(self.xml).slots["Speed"].index, 2)
-        self.assertEqual(read_xml(self.source, DiagnosticCollector()).parameters[0].tags["Tag4"],
-                         "old text!")
+        self.assertIsNone(ET.parse(self.source).find(".//Tag[@id='Tag4']"))
+        self.assertIsNone(ET.parse(self.source).find(".//Tag[@id='StorageIndex']"))
+
+    def test_storage_order_in_aggregate_and_generated_descriptor(self):
+        node = self.doc.find("Airspeed")
+        self.doc.update("Airspeed", {"tags": dict(node.tags, Tag1=41, Tag2=42, Tag3=43)})
+        result = self.build()
+        tags = ET.parse(self.xml).find("./Parameters/Parameter/Tags")
+        self.assertEqual([(tag.get("id"), tag.get("value")) for tag in tags][-4:],
+                         [("StorageIndex", "1"), ("Tag1", "41"), ("Tag2", "42"), ("Tag3", "43")])
+        self.assertEqual([tag.get("id") for tag in ET.parse(self.source).find(
+            "./Parameters/Parameter/Tags")][-3:], ["Tag1", "Tag2", "Tag3"])
+        code = "\n".join(Path(f).read_text(encoding="utf-8") for f in result["files"]
+                         if Path(f).suffix == ".c")
+        self.assertLess(code.index(".StorageIndex = 1U"), code.index(".Tag1 = 41U"))
+        self.assertTrue(self.api.generate({})["success"])
+
+    def test_existing_map_wins_over_sublist_and_legacy_tags(self):
+        self.build()
+        root = ET.parse(self.xml)
+        layout = root.find("MemoryMap")
+        layout.set("version", "6")
+        layout.set("lastStorageIndex", "37")
+        layout.find("Value").set("storageIndex", "15")
+        root.find(".//Tag[@id='StorageIndex']").set("id", "Tag4")
+        root.write(self.xml, encoding="utf-8")
+        data = self.source.read_text(encoding="utf-8")
+        self.source.write_text(data.replace("</Tags>",
+            '<Tag id="StorageIndex" kind="free" value="999" /></Tags>'), encoding="utf-8")
+        self.doc.load(self.source)
+        self.assertNotIn("StorageIndex", self.doc.find("Airspeed").tags)
+        self.assertEqual(self.api.state({})["tree"][0]["tags"]["StorageIndex"], 15)
+        self.doc.update("Airspeed", {"description": "edited"})
+        self.assertTrue(self.api.generate({})["success"])
+        generated = ET.parse(self.xml)
+        self.assertEqual(ET.tostring(generated.find("MemoryMap")), ET.tostring(layout))
+        self.assertEqual(generated.find(".//Tag[@id='StorageIndex']").get("value"), "15")
+        self.assertIsNone(ET.parse(self.source).find(".//Tag[@id='StorageIndex']"))
 
     def test_repeated_preview_and_failed_publish(self):
         result = self.build()
@@ -179,18 +217,18 @@ class Project(unittest.TestCase):
         self.doc.update("Airspeed", {"description": "edited"})
         self.build()
         saved = ET.parse(self.source)
-        self.assertEqual(saved.find(".//Tag[@id='Tag4']").get("value"), "000271")
+        self.assertIsNone(saved.find(".//Tag[@id='Tag4']"))
         self.assertIsNone(saved.find("MemoryMap"))
         self.assertIsNone(saved.find(".//Tag[@id='StorageIndex']"))
         full = read_xml(self.xml, DiagnosticCollector())
-        self.assertEqual([p.tag("Tag4") for p in full.flatten()], [1, 2, 3])
+        self.assertEqual([p.tag("StorageIndex") for p in full.flatten()], [1, 2, 3])
         self.assertEqual([v["storageIndex"] for v in self.api.state({})["tree"][0]["values"]],
                          [1, 2, 3])
         self.doc.update("Airspeed", {"array_size": 2})
         self.build()
         self.doc.update("Airspeed", {"array_size": 3})
         self.build()
-        self.assertEqual([p.tag("Tag4") for p in read_xml(
+        self.assertEqual([p.tag("StorageIndex") for p in read_xml(
             self.xml, DiagnosticCollector()).flatten()], [1, 2, 4])
 
     def test_stale_approval(self):

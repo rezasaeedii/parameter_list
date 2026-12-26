@@ -97,8 +97,8 @@ class ParameterListHeader(FileBuilder):
         # say something, so a project that describes none gets the same file
         # as before.  (Asked for.)
         described = [f"  {tag} : {meaning}"
-                     for tag, meaning in self.config.tag_descriptions.items() if meaning and tag != "Tag4"]
-        text += self.comment.generate_line("Tag4: project Storage Index (SETTING only, zero otherwise).")
+                     for tag, meaning in self.config.tag_descriptions.items() if meaning]
+        text += self.comment.generate_line("StorageIndex is the project storage slot for SETTING values, zero otherwise.")
         if described:
             text += self.comment.generate_block(
                 ["What the free tags mean in this project:", *described])

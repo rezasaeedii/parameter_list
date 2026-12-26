@@ -200,9 +200,7 @@ class Api:
             "tagSpecs": [
                 {
                     "id": spec.tag_id,
-                    "label": ("Storage Index" if spec.tag_id == "Tag4" and
-                              document.config.output.format == FORMAT_SMART_DATA else
-                              f"{spec.label} : {meaning}" if meaning else spec.label),
+                    "label": f"{spec.label} : {meaning}" if meaning else spec.label,
                     "kind": spec.kind.value,
                     "mandatory": spec.mandatory,
                     "definesColumn": spec.defines_column,
@@ -212,9 +210,8 @@ class Api:
                     "meaning": meaning,
                 }
                 for spec in TAG_REGISTRY
-                for meaning in ["" if spec.tag_id == "Tag4" and
-                                document.config.output.format == FORMAT_SMART_DATA else
-                                document.config.tag_descriptions.get(spec.tag_id, "")]
+                if spec.tag_id != "StorageIndex" or document.config.output.format == FORMAT_SMART_DATA
+                for meaning in [document.config.tag_descriptions.get(spec.tag_id, "")]
             ],
             # Keys mark read-only fields. Values are their creation defaults.
             "fixedTags": fixed_tags(document.config),
@@ -835,7 +832,7 @@ def _list_tree(document: Document, part: ParameterList, rows: List[RowValues],
                log_ids: Optional[Dict[str, List[int]]] = None) -> List[Dict[str, Any]]:
     fixed = fixed_tags(document.config)
     if document.config.output.format == FORMAT_SMART_DATA:
-        fixed = {**fixed, "Tag4": 0}
+        fixed = {**fixed, "StorageIndex": 0}
     return [_node(child, child.name, {}, None, log_ids=log_ids, indices=_row(rows, i),
                   fixed=fixed, row_prefix=prefix)
             for i, (child, prefix) in enumerate(zip(part, document.edit_prefixes(part.parameters)))]
@@ -892,9 +889,9 @@ def _node(parameter: Parameter, path: str,
     if not is_field and fixed:
         for tag_id, default in fixed.items():
             shown_tags[tag_id] = effective.setdefault(tag_id, default)
-    if fixed and "Tag4" in fixed:
+    if fixed and "StorageIndex" in fixed:
         values = (indices or {}).get(path, [])
-        shown_tags["Tag4"] = effective["Tag4"] = (
+        shown_tags["StorageIndex"] = effective["StorageIndex"] = (
             values[0].get("storageIndex") if len(values) == 1 else None)
     effective_type = inherited_type if is_field else parameter.param_type
     rows, inside = _row_texts(parameter, above if above is not None else {(): ("", "")})

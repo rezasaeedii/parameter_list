@@ -242,7 +242,7 @@ def compare(previous: Optional[ParameterList], current: ParameterList,
         old_offsets = build_offset_map(previous)
         new_offsets = build_offset_map(current)
         for spec in TAG_REGISTRY:
-            if spec.tag_id == "Tag4" and current.memory_map is not None:
+            if spec.tag_id == "StorageIndex":
                 continue  # Storage indexes have their own comparison, independent of byte offsets.
             for name in shared:
                 had = old_offsets.has_entry(spec.tag_id, name)

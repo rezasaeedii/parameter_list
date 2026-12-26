@@ -49,7 +49,7 @@ class MemoryMap:
 
     @classmethod
     def read(cls, path: Path) -> Optional[MemoryMap]:
-        """Legacy Tag4 numbers are arbitrary, even in a previous aggregate."""
+        """Only the project MemoryMap establishes previously assigned slots."""
         try:
             root = ET.parse(path).getroot()
             return cls.from_root(root)

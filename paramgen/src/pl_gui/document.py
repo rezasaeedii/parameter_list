@@ -36,7 +36,7 @@ from pl_codegen.xml_model.types_xml import (LEGACY_TYPES_SUFFIX, TYPES_SUFFIX,
                                             existing_types_file_for, is_types_file,
                                             legacy_types_file_for, read_types,
                                             types_file_for, types_to_element)
-from pl_codegen.model.tags import TAG_REGISTRY, TagKind
+from pl_codegen.model.tags import LEGACY_FREE_TAG, TAG_REGISTRY, TagKind
 from pl_codegen.pipeline import Pipeline
 from pl_codegen.validation.rules.tag_rules import LOG_ID_MAX
 from pl_codegen.validation.validator import Validator
@@ -469,7 +469,7 @@ class Document:
             node.param_type = self.model.defines.get(COLUMN_TYPES)[0] \
                 if self.model.defines.get(COLUMN_TYPES) else "MONITORING"
             node.tags = {spec.tag_id: _default_tag(spec, self.model.defines)
-                         for spec in TAG_REGISTRY}
+                         for spec in TAG_REGISTRY if spec.kind is not TagKind.STORAGE}
             # not the first SYSTEM NAMES entry, SYS_UNKNOWN: in a parameter table
             # the list's file already says which sub-system this is
             system = self._list_system()
@@ -900,7 +900,8 @@ class Document:
 
         tags = changes.pop("tags", None)
         if isinstance(tags, dict):
-            tags = dict(tags)
+            tags = {key: value for key, value in tags.items()
+                    if key not in (LEGACY_FREE_TAG, "StorageIndex")}
             # In a parameter table the sub-system tag is the file's - the editor
             # writes it into every parameter - so the form shows it read-only,
             # and a form with no field for a tag sends no value for it, which
@@ -913,14 +914,12 @@ class Document:
             kept = list(fixed_tags(self.config))
             if self.config.output.format == FORMAT_PARAM_TABLE:
                 kept += READ_ONLY_TAGS
-            else:
-                kept.append("Tag4")
             for tag_id in kept:
                 if tag_id in node.tags:
                     tags[tag_id] = node.tags[tag_id]
                 else:
                     tags.pop(tag_id, None)
-            # A free tag (Tag1..Tag4) comes from a text box, so '5' arrives as
+            # A free tag (Tag1..Tag3) comes from a text box, so '5' arrives as
             # text.  Held as the file reader holds it - the number 5 - or the
             # free-tag rule reported it as neither a number nor an identifier,
             # and only in the editor: the build read the file and was fine.
@@ -2061,7 +2060,7 @@ class Document:
             node.param_type = self.model.defines.get(COLUMN_TYPES)[0] \
                 if self.model.defines.get(COLUMN_TYPES) else "MONITORING"
             node.tags = {spec.tag_id: _default_tag(spec, self.model.defines)
-                         for spec in TAG_REGISTRY}
+                         for spec in TAG_REGISTRY if spec.kind is not TagKind.STORAGE}
             node.tags.update(fixed_tags(self.config))
             self.model.parameters.append(node)
             self._give_type(node, struct_type)

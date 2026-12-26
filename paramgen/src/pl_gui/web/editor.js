@@ -499,8 +499,8 @@ const editorView = {
       <span class="v">${escapeHtml(node.effectiveType || "—")}</span></div>`;
 
     const smartData = state.project.format === "smart_data";
-    for (const spec of displayTagOrder(state.tagSpecs, smartData)) {
-      const value = spec.id === "Tag4" && smartData
+    for (const spec of state.tagSpecs) {
+      const value = spec.id === "StorageIndex" && smartData
         ? (this.value?.storageIndex ?? node.effectiveTags[spec.id]) : node.effectiveTags[spec.id];
       const shown = value === null || value === undefined ? "—"
                   : typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : String(value);
@@ -549,9 +549,9 @@ const editorView = {
     if (note) html += `<p class="modal-note">${note}</p>`;
     html += `<div class="grid">`;
 
-    for (const spec of displayTagOrder(state.tagSpecs, !table)) {
-      if (!table && spec.id === "Tag4") {
-        const index = this.value?.storageIndex ?? node.tags.Tag4 ?? "—";
+    for (const spec of state.tagSpecs) {
+      if (!table && spec.id === "StorageIndex") {
+        const index = this.value?.storageIndex ?? node.tags.StorageIndex ?? "—";
         html += `<div class="field"><label>Storage Index</label>
           <div class="read-only-value mono">${escapeHtml(String(index))}</div>
           <span class="hint">Last generated map · read-only</span></div>`;
