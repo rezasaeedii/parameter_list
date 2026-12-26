@@ -114,7 +114,7 @@ class ParameterListTableHeader(FileBuilder):
         the reader wants next to the tags - but it is not one of them, so it
         gets its own column rather than a place in the tag loop.
         """
-        tags = [spec for spec in TAG_REGISTRY if spec.tag_id != "Tag4"]
+        tags = [spec for spec in TAG_REGISTRY if spec.tag_id != "StorageIndex"]
         rows = [["Index", "Name"] + [spec.tag_id for spec in tags] + ["LogID range"]]
         for parameter in self.model.parameters:
             row = [self._index_of(parameter.name, parameter), parameter.name]
@@ -179,13 +179,13 @@ class ParameterListTableHeader(FileBuilder):
     # -- table 3 : the offsets ---------------------------------------------
     def _offset_rows(self) -> List[List[str]]:
         tags = [spec for spec in TAG_REGISTRY
-                if spec.tag_id != "Tag4" and self.offsets.area(spec.tag_id)
+                if spec.tag_id != "StorageIndex" and self.offsets.area(spec.tag_id)
                 and self.offsets.area(spec.tag_id).entries]
         rows = [["Index", "Name", "Bytes", "Storage Index"] + [spec.tag_id for spec in tags]]
 
         for index, parameter in enumerate(self.parameters):
             row = [str(index), parameter.name, str(reserved_size(parameter)),
-                   str(parameter.tag("Tag4") or 0)]
+                   str(parameter.tag("StorageIndex") or 0)]
             for spec in tags:
                 if self.offsets.has_entry(spec.tag_id, parameter.name):
                     row.append(str(self.offsets.offset(spec.tag_id, parameter.name)))

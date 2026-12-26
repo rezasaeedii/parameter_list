@@ -4,8 +4,8 @@
   * @brief   Quantities, parameter indices, tag sizes, system names and parameter modes.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:23:03 +0330
+  * Generator      : parameter_list_code_generator v1.05.00
+  * Generated at   : 2026-12-26 21:54:18 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -67,6 +67,9 @@ extern "C" {
 #define CELL_TEMPERATURE_ARRAY_SIZE  (4U)  /*!< Number of elements of 'CellTemperature' */
 #define WORK_DAYS_ARRAY_SIZE         (5U)  /*!< Number of elements of 'WorkDays' */
 
+#define PARAMETER_LIST_MEMORY_LAYOUT_VERSION  (1U)  /*!< Project memory layout */
+#define PARAMETER_LIST_LAST_STORAGE_INDEX     (9U)  /*!< Includes retired slots */
+
 /* Number of enabled values per parameter type */
 #define PARAMETER_LIST_TYPE_MONITORING_QTY  (13U)
 #define PARAMETER_LIST_TYPE_COMMAND_QTY     (0U)
@@ -78,16 +81,17 @@ extern "C" {
 #define PARAMETER_LIST_TAG_LOGGABLE_QTY        (15U)
 #define PARAMETER_LIST_TAG_LOG_ENCRYPTION_QTY  (0U)
 #define PARAMETER_LIST_TAG_PARAM_MODE_QTY      (0U)
+#define PARAMETER_LIST_TAG_STORAGE_INDEX_QTY   (9U)
 #define PARAMETER_LIST_TAG_TAG1_QTY            (0U)
 #define PARAMETER_LIST_TAG_TAG2_QTY            (0U)
 #define PARAMETER_LIST_TAG_TAG3_QTY            (0U)
-#define PARAMETER_LIST_TAG_TAG4_QTY            (0U)
 
 /* Total size used by every tag */
-#define PARAMETER_LIST_TAG_SYSTEM_NAME_SIZE  (50U)  /*!< Bytes used by tag 'SystemName' (22 parameter(s)) */
-#define PARAMETER_LIST_TAG_RESET_PROOF_SIZE  (20U)  /*!< Bytes used by tag 'ResetProof' (6 parameter(s)) */
-#define PARAMETER_LIST_TAG_LOGGABLE_SIZE     (29U)  /*!< Bytes used by tag 'Loggable' (15 parameter(s)) */
-#define PARAMETER_LIST_TAG_PARAM_MODE_SIZE   (50U)  /*!< Bytes used by tag 'ParamMode' (22 parameter(s)) */
+#define PARAMETER_LIST_TAG_SYSTEM_NAME_SIZE    (50U)  /*!< Bytes used by tag 'SystemName' (22 parameter(s)) */
+#define PARAMETER_LIST_TAG_RESET_PROOF_SIZE    (20U)  /*!< Bytes used by tag 'ResetProof' (6 parameter(s)) */
+#define PARAMETER_LIST_TAG_LOGGABLE_SIZE       (29U)  /*!< Bytes used by tag 'Loggable' (15 parameter(s)) */
+#define PARAMETER_LIST_TAG_PARAM_MODE_SIZE     (50U)  /*!< Bytes used by tag 'ParamMode' (22 parameter(s)) */
+#define PARAMETER_LIST_TAG_STORAGE_INDEX_SIZE  (16U)  /*!< Bytes used by tag 'StorageIndex' (9 parameter(s)) */
 
 /* Values of the 'SYSTEM NAMES' drop-down list (kept where already defined) */
 #ifndef SYS_UNKNOWN

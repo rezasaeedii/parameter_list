@@ -106,11 +106,14 @@ before generating. Cancelling leaves the previous output intact. The CLI asks
 the same question. Use `--accept-memory-map` for a reviewed automated build.
 
 * Keep the aggregate XML named by `full_parameter_list_file` with the project.
-  A missing or legacy aggregate starts a fresh map at version 1. Old Tag4
-  values in either input are ignored. Sublist values survive saves. Parameter
-  Table projects retain their existing free tags.
+  A missing or legacy aggregate starts a fresh map at version 1. Legacy fourth-tag
+  values are ignored and discarded on sublist save. Both formats offer
+  Tag1 through Tag3 for application use. Storage Index is project-owned
+  and is omitted from sublists.
 * Each enabled SETTING leaf gets a positive index in its read-only uint32_t
-  descriptor member `Tag4`. Other categories get zero. The aggregate stores
+  descriptor member `StorageIndex`. Other categories get zero. This field precedes
+  `Tag1` in the descriptor and aggregate XML. Regenerate the C files and rebuild
+  every module using the descriptor after changing its layout. The aggregate stores
   scalar StorageIndex values and a MemoryMap of individual paths including
   array elements and structure fields. Never infer one member from another.
 * Match full names and data types against the last successful generation.

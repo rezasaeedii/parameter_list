@@ -19,7 +19,7 @@ from ..model.struct_migration import adopt_types
 from ..model.struct_sync import apply_types
 from ..model.parameter_list import PATH_SEPARATOR
 from ..model.parameter_list import ParameterList
-from ..model.tags import TAGS_BY_ID, TagKind
+from ..model.tags import LEGACY_FREE_TAG, TAGS_BY_ID, TagKind
 from ..model.types import resolve_value_type
 from . import schema as sch
 from .types_xml import existing_types_file_for, read_types
@@ -229,8 +229,9 @@ def _read_parameter(element: ET.Element, path: Path,
     if tags_element is not None:
         for tag_element in tags_element.findall(sch.TAG):
             tag_id = tag_element.get(sch.ATTR_ID, "")
-            if tag_id == "StorageIndex":
-                tag_id = "Tag4"
+            # Old free values and sublist overrides never allocate a project slot.
+            if tag_id in (LEGACY_FREE_TAG, "StorageIndex"):
+                continue
             spec = TAGS_BY_ID.get(tag_id)
             raw = tag_element.get(sch.ATTR_VALUE)
             if spec is None:
@@ -238,8 +239,6 @@ def _read_parameter(element: ET.Element, path: Path,
                                     parameter.source)
                 continue
             parameter.tags[tag_id] = convert_tag(spec.kind, raw)
-            if tag_element.get(sch.ATTR_ID) == "Tag4":
-                parameter.legacy_tag4 = raw
 
     description_element = element.find(sch.DESCRIPTION)
     if description_element is not None and description_element.text:

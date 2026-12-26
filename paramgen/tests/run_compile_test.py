@@ -337,7 +337,7 @@ def input_variants() -> List[dict]:
     # checked against the byte count of the actual C values.
     tags = numbered.find("./Parameters/Parameter/Tags")
     tags.find("Tag[@id='LogEncryption']").set("value", "true")
-    for tag_id in ("Tag1", "Tag2", "Tag3", "Tag4"):
+    for tag_id in ("Tag1", "Tag2", "Tag3"):
         ElementTree.SubElement(tags, "Tag", id=tag_id, kind="free", value="1")
     variants.append(
         {"label": "numeric names on nested arrays and inherited access modes",
@@ -748,7 +748,7 @@ _NUMERIC_NAME_CHECKS = """
             puts("reset-proof IDs must follow the flattened descriptor order");
             return 1;
         }
-        if (ParameterList[index].Tag4 != 0U ||
+        if (ParameterList[index].StorageIndex != 0U ||
             ParameterList[index].TagParamMode != (uint8_t)PARAM_MODE_USER) {
             puts("a nested array element lost the access mode of its owner");
             return 1;
@@ -766,7 +766,7 @@ _NUMERIC_NAME_CHECKS = """
         || fParameterList_GetResetProofSize() != bytes || fParameterList_GetLoggableSize() != bytes
         || fParameterList_GetLogEncryptionSize() != bytes || fParameterList_GetTag1Size() != bytes
         || fParameterList_GetTag2Size() != bytes || fParameterList_GetTag3Size() != bytes
-        || PARAMETER_LIST_TAG_TAG4_QTY != 0U || PARAMETER_LIST_LAST_STORAGE_INDEX != 0U) {
+        || PARAMETER_LIST_TAG_STORAGE_INDEX_QTY != 0U || PARAMETER_LIST_LAST_STORAGE_INDEX != 0U) {
         puts("wrong tag size for the nested array values");
         return 1;
     }
@@ -1115,6 +1115,7 @@ void fParameterDescriptor_ParameterWriteCompletedCallback(void *sender, void *pE
 _MAIN_HEAD_WITH_EXAMPLE = _MAIN_HEAD + '#include "parameter_list_usage_example.h"\n'
 
 _COMPACT_MAIN = """
+#include <stddef.h>
 #ifdef PARAMETER_LIST_TYPE_MONITORING_QTY
 #error Removed types must have no count macro.
 #endif
@@ -1126,17 +1127,21 @@ int main(void) {
         if (!p || !p->pSmartData || p->pName || p->pUserName) return 2;
         if (sizeof(p->TagSystemName) != 1 || sizeof(p->TagLoggable) != 1
             || sizeof(p->TagLogEncryption) != 1 || sizeof(p->TagParamMode) != 1
-            || sizeof(p->TagResetProof) != 4 || sizeof(p->Tag1) != 4) return 3;
+            || sizeof(p->TagResetProof) != 4 || sizeof(p->Tag1) != 4
+            || sizeof(p->StorageIndex) != 4
+            || offsetof(sParameterDescriptor, Tag1) !=
+               offsetof(sParameterDescriptor, StorageIndex) + sizeof(p->StorageIndex)) return 3;
     }
     if (ParameterList[AZIMUTH].TagSystemName != 255U || ParameterList[AZIMUTH].TagParamMode != 255U)
         return 5;
     if (ParameterList[AZIMUTH].Type != ePARAMETER_TYPE_DIAGNOSTIC
         || ParameterList[MOTOR].Type != ePARAMETER_TYPE_SETTING
         || ParameterList[MOTOR].Tag1 != UINT32_MAX
-        || ParameterList[AZIMUTH].Tag4 != 0U || ParameterList[MOTOR].Tag4 != 1U
-        || ParameterList[MOTOR + 1U].Tag4 != 2U
+        || ParameterList[AZIMUTH].StorageIndex != 0U || ParameterList[MOTOR].StorageIndex != 1U
+        || ParameterList[MOTOR + 1U].StorageIndex != 2U
         || PARAMETER_LIST_MEMORY_LAYOUT_VERSION != 1U || PARAMETER_LIST_LAST_STORAGE_INDEX != 2U
         || PARAMETER_LIST_TYPE_SETTING_QTY != 2U || PARAMETER_LIST_TYPE_COMMAND_QTY != 0U
+        || PARAMETER_LIST_TAG_STORAGE_INDEX_QTY != 2U
         || PARAMETER_LIST_TYPE_DIAGNOSTIC_QTY != 1U || PARAMETER_LIST_TAG_TAG1_QTY != 2U
         || PARAMETER_LIST_TAG_PARAM_MODE_QTY != 1U || PARAMETER_LIST_TAG_SYSTEM_NAME_QTY != 1U
         || PARAMETER_LIST_TAG_RESET_PROOF_QTY != 2U || PARAMETER_LIST_TAG_LOGGABLE_QTY != 1U

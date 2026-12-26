@@ -12,19 +12,6 @@
    one place for the rules to live.
    ========================================================================== */
 
-/* Smart Data displays the project slot ahead of the editable free tags.
-   Keep both the column definitions and the server's tag list in their original order. */
-function displayTagOrder(items, smartData, key = "id") {
-  if (!smartData) return items;
-  const first = items.findIndex(item => item[key] === "Tag1");
-  const storage = items.findIndex(item => item[key] === "Tag4");
-  if (first < 0 || storage <= first) return items;
-  const ordered = items.slice();
-  ordered.splice(storage, 1);
-  ordered.splice(first, 0, items[storage]);
-  return ordered;
-}
-
 const gridView = {
   element: null,
   onSelect: () => {},
@@ -71,6 +58,7 @@ const gridView = {
     { key: "reset",    label: "Tag ResetProof", width: "104px" },
     { key: "log",      label: "Tag Loggable",   width: "96px" },
     { key: "crypt",    label: "Tag LogEncryption", width: "126px" },
+    { key: "storageIndex", tag: "StorageIndex", label: "Storage Index", width: "minmax(64px,190px)", mono: true },
     /* The free tags, each headed by what this project says it means
        (Project settings > Tags) - "TAG1 : Saveable" - so whoever reads the
        table knows what the column is for.  app.paint() fills in the meaning.
@@ -78,7 +66,6 @@ const gridView = {
     { key: "tag1", tag: "Tag1", label: "Tag1", width: "minmax(64px,190px)", mono: true },
     { key: "tag2", tag: "Tag2", label: "Tag2", width: "minmax(64px,190px)", mono: true },
     { key: "tag3", tag: "Tag3", label: "Tag3", width: "minmax(64px,190px)", mono: true },
-    { key: "tag4", tag: "Tag4", label: "Tag4", width: "minmax(64px,190px)", mono: true },
     /* The parameter table's address column - 0px unless the project is one.
        After the tags, not among them: the address is the parameter's own, and
        sitting between two tag columns it read like a tag itself. */
@@ -177,7 +164,7 @@ const gridView = {
      hundred distinct values is not a menu. */
   CHOICE_COLUMNS: new Set(["enable", "owner", "paramType", "valueType",
                            "unit", "array", "system", "mode", "reset", "log",
-                           "crypt", "tag1", "tag2", "tag3", "tag4"]),
+                           "crypt", "storageIndex", "tag1", "tag2", "tag3"]),
 
   /* The distinct values a column holds, for its drop-down. */
   choicesFor(key, rows) {
@@ -302,12 +289,10 @@ const gridView = {
         reset: fmtBool(tags.ResetProof),
         log: fmtBool(tags.Loggable),
         crypt: fmtBool(tags.LogEncryption),
+        storageIndex: shape.leaf ? String(mine[0]?.storageIndex ?? "—") : "",
         tag1: tags.Tag1 == null ? "" : String(tags.Tag1),
         tag2: tags.Tag2 == null ? "" : String(tags.Tag2),
         tag3: tags.Tag3 == null ? "" : String(tags.Tag3),
-        tag4: this.smartData
-          ? (shape.leaf ? String(mine[0]?.storageIndex ?? "—") : "")
-          : (tags.Tag4 == null ? "" : String(tags.Tag4)),
         enable: node.enable ? "yes" : "no",
         /* What this row means, read the same way. */
         desc: texts.description || "",
@@ -423,8 +408,8 @@ const gridView = {
        table.  It is left OUT here rather than drawn zero wide: a cell can never
        be narrower than its own padding, so the two of them still ate 24px of
        every row and left a gap where nothing is. */
-    const visible = this.columns.filter((column) => column.width !== "0px");
-    const columns = displayTagOrder(visible, this.smartData, "tag");
+    const columns = this.columns.filter(column => column.width !== "0px" &&
+      (this.smartData || column.tag !== "StorageIndex"));
     const template = columns.map((column) => column.width).join(" ");
     const all = this.rows(nodes);
     const shown = all.filter((row) => this.matches(row));

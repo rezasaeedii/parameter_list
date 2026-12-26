@@ -78,7 +78,7 @@ class ParameterListSource(FileBuilder):
     def _generate_extra_includes(self) -> str:
         """The headers listed under ``codegen.extra_includes``.
 
-        A free tag (*Tag1* .. *Tag4*) may hold a word instead of a number, and
+        A free tag (*Tag1* .. *Tag3*) may hold a word instead of a number, and
         that word is written into the table as ``(uint32_t)APP_FLAG_X``.  The
         compiler has to know what ``APP_FLAG_X`` is, and only the application
         knows which header declares it - hence the list in the configuration

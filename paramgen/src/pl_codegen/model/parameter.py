@@ -154,8 +154,6 @@ class Parameter:
     #: ``Stest.alive`` (``STEST_ALIVE_ARRAY_SIZE``); a top level value says its
     #: own name.
     array_declaration: Optional[str] = None
-    # Preserve the spelling of an untouched legacy value on an editor save.
-    legacy_tag4: Optional[str] = field(default=None, compare=False, repr=False)
 
     # -- what kind of node is this ---------------------------------------
     @property
@@ -273,7 +271,7 @@ class Parameter:
         are assigned by flatten() and do not belong to the declaration.
         """
         data = {key: value for key, value in vars(self).items()
-                if key not in {"source", "legacy_tag4", "c_object", "element_index",
+                if key not in {"source", "c_object", "element_index",
                                "declared_array_size", "array_declaration"}}
         inside = parent_sizes + ((self.array_size,) if self.array_size > 1 else ())
         data["children"] = [child.definition(inside) for child in self.children]
@@ -281,11 +279,11 @@ class Parameter:
             self.user_name, self.element_user_names, parent_sizes)
         data["description"], data["element_descriptions"] = text_by_row(
             self.description, self.element_descriptions, parent_sizes)
-        # Smart Data shares identical declarations. Tag4 is project-owned
-        # and unrelated legacy values in separate sublists must not split them.
+        # Smart Data shares identical declarations. StorageIndex belongs
+        # to the project and is not part of a sublist declaration.
         # The editor has an empty cell for every optional tag; XML omits it.
         data["tags"] = {key: value for key, value in self.tags.items()
-                        if key != "Tag4" and value is not None and value != ""}
+                        if key != "StorageIndex" and value is not None and value != ""}
         for key in ("default_value", "minimum", "maximum", "resolution"):
             if isinstance(data[key], float):
                 # Preserve signed zero and compare two independently read NaNs.

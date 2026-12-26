@@ -2,7 +2,7 @@
 
 A *tag* is a classification attribute attached to every parameter.  Some tags
 are mandatory (they always exist in the descriptor and must be filled in the
-editor), some are optional and free-form (``Tag1`` .. ``Tag4``).
+editor), some are optional and free-form (``Tag1`` .. ``Tag3``).
 
 Every tag owns an independent ``MemoryOffset`` counter.  All tags follow the
 same rule: the counter starts at 0 and advances by ``sizeof(value) * array size``
@@ -32,6 +32,7 @@ class TagKind(Enum):
 
     BOOLEAN = "boolean"        #: TRUE / FALSE
     ENUM = "enum"              #: one of the identifiers in the matching drop-down list
+    STORAGE = "storage"      #: project-assigned, never editable in a sublist
     FREE = "free"              #: integer *or* C identifier, not validated further
 
 
@@ -56,6 +57,9 @@ class TagSpec:
 #: Boolean in the editor and XML, a one-based storage ID in the descriptor.
 RESET_PROOF_TAG = "ResetProof"
 
+# Input compatibility only. Its values were arbitrary, never project slots.
+LEGACY_FREE_TAG = "Tag4"
+
 #: All tags, in the order they appear inside ``sParameterDescriptor``.
 TAG_REGISTRY: Tuple[TagSpec, ...] = (
     TagSpec("SystemName", "Tag System Name", "TagSystemName", TagKind.ENUM, True, bits=8,
@@ -70,13 +74,13 @@ TAG_REGISTRY: Tuple[TagSpec, ...] = (
     TagSpec("ParamMode", "Tag ParamMode", "TagParamMode", TagKind.ENUM, True, bits=8,
             defines_column="PARAM MODES",
             description="Access mode of the parameter."),
+    TagSpec("StorageIndex", "Storage Index", "StorageIndex", TagKind.STORAGE, False,
+            description="Read-only SETTING slot from the last generated project memory map."),
     TagSpec("Tag1", "Tag1", "Tag1", TagKind.FREE, False,
             description="Application defined tag."),
     TagSpec("Tag2", "Tag2", "Tag2", TagKind.FREE, False,
             description="Application defined tag."),
     TagSpec("Tag3", "Tag3", "Tag3", TagKind.FREE, False,
-            description="Application defined tag."),
-    TagSpec("Tag4", "Tag4", "Tag4", TagKind.FREE, False,
             description="Application defined tag."),
 )
 

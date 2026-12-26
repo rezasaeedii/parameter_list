@@ -4,8 +4,8 @@
   * @brief   Structure types generated from the structure types of the parameter list.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:23:03 +0330
+  * Generator      : parameter_list_code_generator v1.05.00
+  * Generated at   : 2026-12-26 21:54:18 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************

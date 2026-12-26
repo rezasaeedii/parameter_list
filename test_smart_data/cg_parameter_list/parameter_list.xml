@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<ParameterListModel schemaVersion="1.0" generator="parameter_list_code_generator" generatorVersion="01.04.09" generatedAt="2026-10-29T16:47:37+03:30">
+<ParameterListModel schemaVersion="1.0" generator="parameter_list_code_generator" generatorVersion="1.05.00" generatedAt="2026-10-29T16:47:37+03:30">
   <SourceFiles>
     <SourceFile path="parameter_lists/flight_parameters.xml" />
   </SourceFiles>
@@ -13,6 +13,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>TRUE while the engine runs.</Description>
     </Parameter>
@@ -25,6 +26,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="1" />
       </Tags>
       <Description>0 manual, 1 stabilise, 2 hold, 3 mission, 4 return, 5 land.</Description>
     </Parameter>
@@ -37,6 +39,7 @@
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="2" />
       </Tags>
       <Description>Elevator trim.</Description>
     </Parameter>
@@ -49,6 +52,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>Engine speed.</Description>
     </Parameter>
@@ -61,6 +65,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>Temperature of one battery cell - one per cell.</Description>
     </Parameter>
@@ -73,6 +78,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>Time in the air since take-off.</Description>
     </Parameter>
@@ -85,6 +91,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>Altitude above sea level.</Description>
     </Parameter>
@@ -97,6 +104,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>Indicated airspeed.</Description>
     </Parameter>
@@ -109,6 +117,7 @@
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="3" />
       </Tags>
       <Description>Latitude of the home point.</Description>
     </Parameter>
@@ -121,6 +130,7 @@
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>The one behind the tool, as a structure.</Description>
       <Fields>
@@ -159,6 +169,7 @@
         <Tag id="Loggable" kind="boolean" value="true" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="0" />
       </Tags>
       <Description>The working days of the week, one per element.</Description>
     </Parameter>
@@ -171,8 +182,20 @@
         <Tag id="Loggable" kind="boolean" value="false" />
         <Tag id="LogEncryption" kind="boolean" value="false" />
         <Tag id="ParamMode" kind="enum" value="PARAM_MODE_NONE" />
+        <Tag id="StorageIndex" kind="free" value="9" />
       </Tags>
       <Description>The day of the week the crew rests.</Description>
     </Parameter>
   </Parameters>
+  <MemoryMap version="1" lastStorageIndex="9">
+    <Value name="FlightMode" dataType="uint8_t" storageIndex="1" enabled="true" />
+    <Value name="ElevatorTrim" dataType="int8_t" storageIndex="2" enabled="true" />
+    <Value name="HomeLatitude" dataType="float64_t" storageIndex="3" enabled="true" />
+    <Value name="WorkDays[0]" dataType="eWeek (uint8_t)" storageIndex="4" enabled="true" />
+    <Value name="WorkDays[1]" dataType="eWeek (uint8_t)" storageIndex="5" enabled="true" />
+    <Value name="WorkDays[2]" dataType="eWeek (uint8_t)" storageIndex="6" enabled="true" />
+    <Value name="WorkDays[3]" dataType="eWeek (uint8_t)" storageIndex="7" enabled="true" />
+    <Value name="WorkDays[4]" dataType="eWeek (uint8_t)" storageIndex="8" enabled="true" />
+    <Value name="DayOff" dataType="eWeek (uint8_t)" storageIndex="9" enabled="true" />
+  </MemoryMap>
 </ParameterListModel>

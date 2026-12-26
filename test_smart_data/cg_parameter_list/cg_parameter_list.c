@@ -4,8 +4,8 @@
   * @brief   Generated parameter list and its access functions.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:23:03 +0330
+  * Generator      : parameter_list_code_generator v1.05.00
+  * Generated at   : 2026-12-26 21:54:18 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -53,10 +53,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "TRUE while the engine runs."
     },
 
@@ -72,10 +72,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 1U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "0 manual, 1 stabilise, 2 hold, 3 mission, 4 return, 5 land."
     },
 
@@ -91,10 +91,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 2U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Elevator trim."
     },
 
@@ -110,10 +110,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Engine speed."
     },
 
@@ -129,10 +129,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Temperature of one battery cell - one per cell."
     },
 
@@ -148,10 +148,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Temperature of one battery cell - one per cell."
     },
 
@@ -167,10 +167,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Temperature of one battery cell - one per cell."
     },
 
@@ -186,10 +186,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Temperature of one battery cell - one per cell."
     },
 
@@ -205,10 +205,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Time in the air since take-off."
     },
 
@@ -224,10 +224,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Altitude above sea level."
     },
 
@@ -243,10 +243,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Indicated airspeed."
     },
 
@@ -262,10 +262,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 3U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Latitude of the home point."
     },
 
@@ -281,10 +281,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Year of birth - the default is a placeholder."
     },
 
@@ -300,10 +300,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Cups of coffee a day. Even this stops at 20."
     },
 
@@ -319,10 +319,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Bugs fixed today. It only counts up."
     },
 
@@ -338,10 +338,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 0U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "Hours of sleep last night."
     },
 
@@ -357,10 +357,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 4U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The working days of the week, one per element."
     },
 
@@ -376,10 +376,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 5U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The working days of the week, one per element."
     },
 
@@ -395,10 +395,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 6U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The working days of the week, one per element."
     },
 
@@ -414,10 +414,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 7U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The working days of the week, one per element."
     },
 
@@ -433,10 +433,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)TRUE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 8U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The working days of the week, one per element."
     },
 
@@ -452,10 +452,10 @@ const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY] = {
         .TagLoggable = (uint8_t)FALSE,
         .TagLogEncryption = (uint8_t)FALSE,
         .TagParamMode = (uint8_t)PARAM_MODE_NONE,
+        .StorageIndex = 9U,
         .Tag1 = 0U,
         .Tag2 = 0U,
         .Tag3 = 0U,
-        .Tag4 = 0U,
         .pDescription = "The day of the week the crew rests."
     }
 };
@@ -597,6 +597,18 @@ uint32_t fParameterList_GetLoggableSize(void) {
 uint32_t fParameterList_GetParamModeSize(void) {
 
     return (uint32_t)PARAMETER_LIST_TAG_PARAM_MODE_SIZE;
+
+}
+
+/**
+ * @brief Total number of bytes reserved by the 'StorageIndex' tag.
+ *
+ * @note  This is the sum over every parameter that carries the tag, each one taking sizeof(value) x array size bytes.
+ * @return uint32_t Always PARAMETER_LIST_TAG_STORAGE_INDEX_SIZE.
+ */
+uint32_t fParameterList_GetStorageIndexSize(void) {
+
+    return (uint32_t)PARAMETER_LIST_TAG_STORAGE_INDEX_SIZE;
 
 }
 

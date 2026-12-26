@@ -221,7 +221,6 @@ NEW_VALUES = {
     "tag_descriptions.Tag1": "Saveable",
     "tag_descriptions.Tag2": "ذخیره در حافظه",
     "tag_descriptions.Tag3": "Ground station",
-    "tag_descriptions.Tag4": "Reserved",
 }
 
 
@@ -434,7 +433,7 @@ def test_a_new_project_starts_from_the_template(work):
     """The template has a place for every tag's description; a new project gets
     only the ones written there.  (Asked for.)"""
     template = load_jsonc(PROJECT_TEMPLATE)
-    equal(template.get("tag_descriptions"), {"Tag1": "", "Tag2": "", "Tag3": "", "Tag4": ""},
+    equal(template.get("tag_descriptions"), {"Tag1": "", "Tag2": "", "Tag3": ""},
           "the template has the four tags, to be written in")
     (work / "empty").mkdir()
     (work / "described").mkdir()
@@ -491,7 +490,8 @@ def test_an_empty_one_from_before_is_taken_out(work):
   },
   "tag_descriptions": {
     "Tag1": "",
-    "Tag3": "Saveable"
+    "Tag3": "Saveable",
+    "Tag4": "obsolete"
   },''')
     api, path = project(work, text)
     shown = api.project_settings({})

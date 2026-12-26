@@ -4,8 +4,8 @@
   * @brief   The parameter list, drawn as a table. Documentation only - no code.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:23:03 +0330
+  * Generator      : parameter_list_code_generator v1.05.00
+  * Generated at   : 2026-12-26 21:54:18 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -63,56 +63,57 @@ extern "C" {
 /*
   Parameter list - tags
 
-  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+------+-------------+
-  | Index | Name            | SystemName       | ResetProof | Loggable | LogEncryption | ParamMode       | Tag1 | Tag2 | Tag3 | Tag4 | LogID range |
-  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+------+-------------+
-  | 0     | EngineOn        | SYS_AC_MANAGER   |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 100         |
-  | 1     | FlightMode      | SYS_AC_AUTOPILOT |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 101         |
-  | 2     | ElevatorTrim    | SYS_AC_AUTOPILOT | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -    | -           |
-  | 3     | MotorRpm        | SYS_GOVERNOR     |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 102         |
-  | 4     | CellTemperature | SYS_AC_POWER     |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 103..106    |
-  | 8     | FlightTime      | SYS_AC_MANAGER   |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 107         |
-  | 9     | AltitudeCm      | SYS_NAV          |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 108         |
-  | 10    | Airspeed        | SYS_NAV          |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 109         |
-  | 11    | HomeLatitude    | SYS_NAV          | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -    | -           |
-  | -     | RezaSaeedi      | SYS_UNKNOWN      | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -    | -           |
-  | 16    | WorkDays        | SYS_UNKNOWN      |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | -    | 110..114    |
-  | 21    | DayOff          | SYS_UNKNOWN      |            |          |               | PARAM_MODE_NONE | -    | -    | -    | -    | -           |
-  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+------+-------------+
+  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+-------------+
+  | Index | Name            | SystemName       | ResetProof | Loggable | LogEncryption | ParamMode       | Tag1 | Tag2 | Tag3 | LogID range |
+  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+-------------+
+  | 0     | EngineOn        | SYS_AC_MANAGER   |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 100         |
+  | 1     | FlightMode      | SYS_AC_AUTOPILOT |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 101         |
+  | 2     | ElevatorTrim    | SYS_AC_AUTOPILOT | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -           |
+  | 3     | MotorRpm        | SYS_GOVERNOR     |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 102         |
+  | 4     | CellTemperature | SYS_AC_POWER     |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 103..106    |
+  | 8     | FlightTime      | SYS_AC_MANAGER   |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 107         |
+  | 9     | AltitudeCm      | SYS_NAV          |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 108         |
+  | 10    | Airspeed        | SYS_NAV          |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 109         |
+  | 11    | HomeLatitude    | SYS_NAV          | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -           |
+  | -     | RezaSaeedi      | SYS_UNKNOWN      | x          |          |               | PARAM_MODE_NONE | -    | -    | -    | -           |
+  | 16    | WorkDays        | SYS_UNKNOWN      |            | x        |               | PARAM_MODE_NONE | -    | -    | -    | 110..114    |
+  | 21    | DayOff          | SYS_UNKNOWN      |            |          |               | PARAM_MODE_NONE | -    | -    | -    | -           |
+  +-------+-----------------+------------------+------------+----------+---------------+-----------------+------+------+------+-------------+
 */
 
 /*
-  MemoryOffset of every parameter, per tag
+  Project Storage Index and tag byte offsets
 
-  +-------+-----------------------------+-------+------------+------------+----------+-----------+
-  | Index | Name                        | Bytes | SystemName | ResetProof | Loggable | ParamMode |
-  +-------+-----------------------------+-------+------------+------------+----------+-----------+
-  | 0     | EngineOn                    | 1     | 0          | -          | 0        | 0         |
-  | 1     | FlightMode                  | 1     | 1          | -          | 1        | 1         |
-  | 2     | ElevatorTrim                | 1     | 2          | 0          | -        | 2         |
-  | 3     | MotorRpm                    | 2     | 3          | -          | 2        | 3         |
-  | 4     | CellTemperature[0]          | 2     | 5          | -          | 4        | 5         |
-  | 5     | CellTemperature[1]          | 2     | 7          | -          | 6        | 7         |
-  | 6     | CellTemperature[2]          | 2     | 9          | -          | 8        | 9         |
-  | 7     | CellTemperature[3]          | 2     | 11         | -          | 10       | 11        |
-  | 8     | FlightTime                  | 4     | 13         | -          | 12       | 13        |
-  | 9     | AltitudeCm                  | 4     | 17         | -          | 16       | 17        |
-  | 10    | Airspeed                    | 4     | 21         | -          | 20       | 21        |
-  | 11    | HomeLatitude                | 8     | 25         | 1          | -        | 25        |
-  | 12    | RezaSaeedi.BirthYear        | 2     | 33         | 9          | -        | 33        |
-  | 13    | RezaSaeedi.CoffeeCupsPerDay | 1     | 35         | 11         | -        | 35        |
-  | 14    | RezaSaeedi.BugsFixedToday   | 4     | 36         | 12         | -        | 36        |
-  | 15    | RezaSaeedi.SleepHours       | 4     | 40         | 16         | -        | 40        |
-  | 16    | WorkDays[0]                 | 1     | 44         | -          | 24       | 44        |
-  | 17    | WorkDays[1]                 | 1     | 45         | -          | 25       | 45        |
-  | 18    | WorkDays[2]                 | 1     | 46         | -          | 26       | 46        |
-  | 19    | WorkDays[3]                 | 1     | 47         | -          | 27       | 47        |
-  | 20    | WorkDays[4]                 | 1     | 48         | -          | 28       | 48        |
-  | 21    | DayOff                      | 1     | 49         | -          | -        | 49        |
-  |       | TOTAL (bytes)               |       | 50         | 20         | 29       | 50        |
-  +-------+-----------------------------+-------+------------+------------+----------+-----------+
+  +-------+-----------------------------+-------+---------------+------------+------------+----------+-----------+
+  | Index | Name                        | Bytes | Storage Index | SystemName | ResetProof | Loggable | ParamMode |
+  +-------+-----------------------------+-------+---------------+------------+------------+----------+-----------+
+  | 0     | EngineOn                    | 1     | 0             | 0          | -          | 0        | 0         |
+  | 1     | FlightMode                  | 1     | 1             | 1          | -          | 1        | 1         |
+  | 2     | ElevatorTrim                | 1     | 2             | 2          | 0          | -        | 2         |
+  | 3     | MotorRpm                    | 2     | 0             | 3          | -          | 2        | 3         |
+  | 4     | CellTemperature[0]          | 2     | 0             | 5          | -          | 4        | 5         |
+  | 5     | CellTemperature[1]          | 2     | 0             | 7          | -          | 6        | 7         |
+  | 6     | CellTemperature[2]          | 2     | 0             | 9          | -          | 8        | 9         |
+  | 7     | CellTemperature[3]          | 2     | 0             | 11         | -          | 10       | 11        |
+  | 8     | FlightTime                  | 4     | 0             | 13         | -          | 12       | 13        |
+  | 9     | AltitudeCm                  | 4     | 0             | 17         | -          | 16       | 17        |
+  | 10    | Airspeed                    | 4     | 0             | 21         | -          | 20       | 21        |
+  | 11    | HomeLatitude                | 8     | 3             | 25         | 1          | -        | 25        |
+  | 12    | RezaSaeedi.BirthYear        | 2     | 0             | 33         | 9          | -        | 33        |
+  | 13    | RezaSaeedi.CoffeeCupsPerDay | 1     | 0             | 35         | 11         | -        | 35        |
+  | 14    | RezaSaeedi.BugsFixedToday   | 4     | 0             | 36         | 12         | -        | 36        |
+  | 15    | RezaSaeedi.SleepHours       | 4     | 0             | 40         | 16         | -        | 40        |
+  | 16    | WorkDays[0]                 | 1     | 4             | 44         | -          | 24       | 44        |
+  | 17    | WorkDays[1]                 | 1     | 5             | 45         | -          | 25       | 45        |
+  | 18    | WorkDays[2]                 | 1     | 6             | 46         | -          | 26       | 46        |
+  | 19    | WorkDays[3]                 | 1     | 7             | 47         | -          | 27       | 47        |
+  | 20    | WorkDays[4]                 | 1     | 8             | 48         | -          | 28       | 48        |
+  | 21    | DayOff                      | 1     | 9             | 49         | -          | -        | 49        |
+  |       | TOTAL (bytes)               |       | 50            | 20         | 29         | 50       |           |
+  +-------+-----------------------------+-------+---------------+------------+------------+----------+-----------+
 
-  Every tag owns an independent counter that starts at 0 and advances by
+  Storage Index is a one-based SETTING slot. Zero means no slot.
+  Each remaining tag has a byte offset starting at 0 and advancing by
   sizeof(value) * array size for every parameter that carries the tag.
   '-' means the tag is not active for that parameter, so its offset is 0.
 */

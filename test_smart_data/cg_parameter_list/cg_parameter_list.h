@@ -4,8 +4,8 @@
   * @brief   Generated parameter list and its access functions.
   *
   * This file is generated automatically - DO NOT EDIT IT BY HAND.
-  * Generator      : parameter_list_code_generator v01.04.09
-  * Generated at   : 2026-12-13 09:23:03 +0330
+  * Generator      : parameter_list_code_generator v1.05.00
+  * Generated at   : 2026-12-26 21:54:18 +0330
   * Input file(s)  : parameter_lists/flight_parameters.xml
   * Parameters     : 22 value(s) in 1 structure(s)
   ******************************************************************************
@@ -64,8 +64,10 @@ uint32_t fParameterList_GetSystemNameSize(void);
 uint32_t fParameterList_GetResetProofSize(void);
 uint32_t fParameterList_GetLoggableSize(void);
 uint32_t fParameterList_GetParamModeSize(void);
+uint32_t fParameterList_GetStorageIndexSize(void);
 
 /* Exported variables ------------------------------------------------------- */
+/* StorageIndex is the project storage slot for SETTING values, zero otherwise. */
 extern const sParameterDescriptor ParameterList[PARAMETER_LIST_QTY];  /*!< Descriptor of every parameter, indexed by 'cg_parameter_list_defines.h' */
 
 #ifdef __cplusplus

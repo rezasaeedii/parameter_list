@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from pl_codegen.model.tags import LEGACY_FREE_TAG
 from pl_codegen.config import (DESCRIBED_TAGS, CodegenConfig, Config, ValidationConfig,
                                load_jsonc, resolve_sublist)
 from pl_codegen.errors import CodeGeneratorError
@@ -290,15 +291,24 @@ def new_text(config_path: Path, seen_fingerprint: Optional[str],
             found, value = _lookup(data, setting)
             if found and checked.get(setting.key, value) == "":
                 text = remove_json_value(text, setting.path)
+    if _has_legacy_description(data):
+        text = remove_json_value(text, ("tag_descriptions", LEGACY_FREE_TAG))
     if crlf:
         text = text.replace("\n", "\r\n")
     return ("﻿" if bom else "") + text, raw
+
+
+def _has_legacy_description(data: Dict[str, Any]) -> bool:
+    block = data.get("tag_descriptions")
+    return isinstance(block, dict) and LEGACY_FREE_TAG in block
 
 
 def holds_empty_values(config_path: Path) -> bool:
     """Whether the project file keeps a value that means nothing when empty -
     one Apply takes out even when nothing else was changed."""
     data = load_jsonc(Path(config_path))
+    if _has_legacy_description(data):
+        return True
     return any(setting.empty_is_absent and _lookup(data, setting) == (True, "")
                for setting in SETTINGS)
 

@@ -231,7 +231,7 @@ class ParameterList:
             _distribute_log_ids(leaves[first:], parameter)
         if self.memory_map is not None:
             for leaf in leaves:
-                leaf.tags["Tag4"] = self.memory_map.index(leaf)
+                leaf.tags["StorageIndex"] = self.memory_map.index(leaf)
         return leaves
 
     def struct_parameters(self) -> List[Tuple[str, Parameter]]:

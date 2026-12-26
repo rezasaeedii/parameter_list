@@ -45,7 +45,7 @@ are used.
 
 Regenerate the list and rebuild all firmware objects together when updating
 the descriptor layout. The system name, loggable, log encryption and parameter
-mode tags are bytes (0–255). Reset proof and Tag1 through Tag4 remain 32 bits.
+mode tags are bytes (0–255). Reset proof, Tag1 through Tag3 and StorageIndex remain 32 bits.
 Supply the firmware clock in `chrono.h` and copy
 `smart_data/smart_data_config_template.h` to `smart_data_config.h` in the
 firmware include path. Its hooks are empty until you implement them for the
